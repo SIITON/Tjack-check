@@ -1,0 +1,9 @@
+[Event "Local integration test"]
+[Site "Offline"]
+[Date "2026.01.01"]
+[Round "1"]
+[White "FixtureWhite"]
+[Black "FixtureBlack"]
+[Result "0-1"]
+
+1. f3 e5 2. g4 Qh4# 0-1

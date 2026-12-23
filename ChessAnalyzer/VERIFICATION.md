@@ -1,0 +1,62 @@
+# Verification · first release
+
+Local checks on 23–24 December 2026, Europe/Stockholm. All games were synthetic. All player HTTP requests were mocked. The release tag, source, weights and development dependencies were downloaded from their public distributors. No personal archive, shared data volume or NAS was accessed.
+
+## Results in implementation order
+
+| Slice | Evidence |
+| --- | --- |
+| 1 · Local PGN | Before implementing sync, ran `node --no-experimental-fetch --test test/first.test.js` and `node --test test/first.test.js` from server. Four plies, five positions, one game after a duplicate import. Closed and reopened the SQLite file and recovered the review and note. Repeated with the final container disconnected from networking. |
+| 2 · Engine and queue | Tested fragmented output, bound-only lines, rejected illegal PV, both sign conventions, mate, stalemate, resignation, timeout result, hung engine timeout, underpromotion, en passant, both castlings, Black-to-move FEN with fullmove 17, repetition, unavailable engine, priority, pause, cancellation, retried job and expired lease recovery. |
+| 3 · Archive | Fixture responses cover case changes, duplicate monthly games, different live/daily IDs, 304, 404, 410, 429 with Retry-After, cache lifetime, 503 interruption and retry at the failed month, absent PGN, unsupported rules and hostile paths. Peak concurrent mock requests was one. Merging preserved notes. Correcting a main line retained its old revision. |
+| 4 · Practice and trends | Verified a prompt with no answer fields, illegal move rejection, a played move allowing mate, the suggested move, a different legal move via a restricted job, hint, first attempt, tolerance, uncertainty, equivalent forced wins, date rollover, review count, score and group coverage. Three wins, two draws and five losses produce 40% score and 30% win rate. Synthetic standings, shared participants and missing ratings checked. |
+| 5 · Integration | Summary disabled without secret and restricted to a dedicated bearer otherwise. Owner auth, foreign origin rejection, 400/404/409, versioned export, staging restore, corrupt replay rejection, failed snapshot abort and 30-snapshot retention passed. Chrome and Docker checks below. |
+
+### Sample search
+
+The engine returned `Stockfish 19` and `nn-1a298aa575a0.nnue`. After the handshake, options, readiness checks and game reset the Windows one-shot test used
+
+```text
+position startpos moves f2f3 e7e5 g2g4
+go mate 1
+```
+
+Result at ply 3 was `bestmove d8h4`, SAN `Qh4#`, depth 1, 31 nodes, raw mate +1 for Black, White-relative mate −1. The rules engine confirmed terminal 0–1 after the move. No search is needed for the terminal board. The actual container also completed the five-position quick analysis, recorded the review, restarted and returned the same move and review without any network interface beyond loopback.
+
+### Tests and browser
+
+- Clean `npm ci` in both packages. Node 22.23.3 and npm 10.9.9 on Windows. Native Windows universal engine selected x86-64-avx512icl, MinGW g++ 15.2.0. Docker used Node 22.24.0 on Alpine amd64, generic x86-64 SSE2, g++ 15.2.0. See [provenance](NOTICES.md).
+- `npm test` in server with STOCKFISH_PATH set passed **14 of 14**. The final tar in Docker 20.10.3 also passed **14 of 14** with networking disabled. `npm run build` in web passed.
+- `powershell -ExecutionPolicy Bypass -File ./tests/smoke.ps1` passed with a temporary loopback server and disposable data folder. Verified public health, 401 without Basic credentials, authenticated success, 400, 404, 409, PGN write, note patch, JSON export, guarded restore, snapshot presence and note readback.
+- `npm run journey` in web ran Chrome at 1440 × 960 and 390 × 844. Entered an unfinished game and saw rejection, imported the fixture, started Stockfish, navigated by arrow key and button, saved a note, reloaded, attempted g2–g4 by tapping, added a synthetic friend and verified persistence. The run covered the archive, analysis, practice, answer, review inbox, players, trends, queue, settings, import and event standings. No page errors, browser requests to external hosts, horizontal page overflows or axe WCAG 2 A/AA and 2.1 A/AA violations in the 12 captured states. Screenshots are local in `.local/screens`, excluded from Git.
+- Fixed two issues exposed by these checks. Long temporary paths needed a shorter SQLite snapshot suffix on Windows. Board coordinate labels needed appropriate accessible names and the statistics table needed a keyboard focus target.
+
+### Ten-game performance
+
+`node bench.js` in server generates deterministic legal games with seed 12345678, alternating the perspective. It measures the queue's quick pass plus up to three pairs of deeper searches. Search options were one thread, 64 MiB hash, MultiPV 1 and budgets 50,000 / 500,000 nodes. No user games were sampled. The random moves exercise different position counts but are not a model of human play.
+
+| Plies | 24 | 32 | 40 | 44 | 52 | 60 | 64 | 70 | 71 | 96 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows seconds | 5.107 | 12.023 | 9.007 | 7.088 | 6.753 | 7.771 | 7.786 | 7.643 | 6.278 | 9.423 |
+| Alpine seconds | 11.471 | 14.027 | 14.239 | 15.040 | 17.412 | 17.538 | 15.785 | 15.790 | 14.875 | 16.949 |
+
+- The benchmark uses nearest-rank percentiles. Windows p50/p95 were **7.643 / 12.023 s**. Alpine p50/p95 were **15.040 / 17.538 s**. The midpoint medians of the two middle observations are 7.707 and 15.413 s respectively. Both runs had 562 nonterminal first-pass searches with p50/p95 depth **15 / 17**.
+- Windows sampled Stockfish peak working set at **321.2 MiB** and CPU at **37.92 CPU-seconds** over an 80.34 s harness run. This measures the child only. The Docker Desktop benchmark recorded **268.0 MiB** peak for the container and **156.86 CPU-seconds**, including 139.7 nice CPU-seconds, about one core over the batch. The measurements use different scopes and include concurrent workstation activity. The 60-ply game had 61 positions and six verification searches.
+- To repeat inside a locally built image, mount the benchmark script with `docker run --rm --network none -v "${PWD}/server/bench.js:/app/server/bench.js:ro" chess-analyzer:latest node bench.js`. For resource accounting, read `/sys/fs/cgroup/memory.peak` and `/sys/fs/cgroup/cpu.stat` in the same container before it exits. No NAS ETA is inferred.
+
+### Packaging and release checks
+
+The final ignored local artifact `chess-analyzer-image.tar` is 221,062,656 bytes. Its SHA-256 is `a0e054854beb266143531249de56b0194c26f27d415220bbfc3a5550013fc9ce`. This hash identifies this build only. A later build can have a different timestamp or base image.
+
+- Ran `powershell -ExecutionPolicy Bypass -File ./build-image.ps1`. Inspected `make help`, source and NNUE hashes and compiler output. Runtime `ldd` resolved musl, libgcc and libstdc++.
+- Ran `docker run --rm -v "${PWD}:/repo:ro" -w /repo docker/compose:1.28.5 config`. Passed. The current Compose warning about the 3.8 version field is expected.
+- Local Docker Desktop 4.93.0, Engine 29.8.1. Used a new Compose project, throwaway DATA_PATH and `HOST_PORT=127.0.0.1:18095`. Ran `docker compose up -d --build --wait`, verified healthy, root, engine, PGN, analysis, review and the DB file, then `docker compose down` and `docker compose up -d --wait` on the same folder and checked the review again. Removed the test container, network and mount.
+- Loaded the actual tar, launched the app with `--network none` and a temporary volume inside a disposable `docker:20.10.3-dind` daemon, also offline. Verified health, root, real write and analysis, restart persistence and all 14 tests. The test daemon and volume were removed. The probe in tests/container-probe.mjs accepts `initial` and `restart` and must only be run against disposable data.
+- Checked GitHub release metadata for checkout 7.0.1, setup-buildx 4.4.1, metadata 6.2.0, build-push 7.4.0, login 4.8.0 and upload-artifact 7.0.2. `actionlint -color=false ../.github/workflows/docker-image.yml` passed with 1.7.12. The workflow was not dispatched and no image was published.
+
+### Still to verify
+
+1. Confirm the provisional 8095 host port, DSM wizard, physical storage permissions and resource impact on the DS923+ with another service active. Verify a real overnight window and 24-hour rotation on that hardware. Keep one thread until measured.
+2. Live archive behaviour and delays, including the first sync for fabrikanten and friends, remain intentionally untested. Test on explicit opt-in only. No dashboard service was contacted.
+3. Real phone touch, home-screen installation, VoiceOver/TalkBack, keyboard-only usability beyond the tested flows and an actual HTTPS reverse proxy need device checks. Automated axe checks are partial coverage.
+4. This is the first schema. A synthetic v1 → v2 migration verified snapshot separation and data retention. No earlier release image exists for read/write rollback. Use a fresh snapshot folder for an actual rollback. GitHub-hosted CI, release publishing, pairing and tournament administration were outside the local checks.
