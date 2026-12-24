@@ -1,0 +1,17 @@
+version: "3.8"
+services:
+  chess-analyzer:
+    build: .
+    image: chess-analyzer:latest
+    container_name: chess-analyzer
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8095}:8080"
+    environment:
+      TZ: ${TZ:-Europe/Stockholm}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+      DASHBOARD_READ_TOKEN: ${DASHBOARD_READ_TOKEN:-}
+      SYNC_CONTACT: ${SYNC_CONTACT:-}
+    volumes:
+      - ${DATA_PATH:-./data}:/data

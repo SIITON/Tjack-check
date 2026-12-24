@@ -1,0 +1,16 @@
+{
+  "name": "efterdrag-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "chess.js": "1.4.0"
+  }
+}

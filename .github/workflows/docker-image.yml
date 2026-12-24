@@ -1,0 +1,101 @@
+name: ChessAnalyzer image
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAR_NAME: chess-analyzer-image.tar
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/chess-analyzer
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+      - uses: docker/build-push-action@v7
+        with:
+          context: ChessAnalyzer
+          platforms: linux/amd64
+          tags: chess-analyzer:latest
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          sbom: false
+          outputs: type=docker,dest=${{ runner.temp }}/${{ env.TAR_NAME }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test loaded tar
+        run: |
+          set -euo pipefail
+          docker load -i "$RUNNER_TEMP/$TAR_NAME"
+          docker run -d --name test-chess -p 127.0.0.1:8080:8080 -v "$RUNNER_TEMP/data:/data" chess-analyzer:latest
+          trap 'docker logs test-chess || true; docker rm -f test-chess || true' EXIT
+          url=http://127.0.0.1:8080
+          # A published port can reset connections while the app starts.
+          wait_for_json() {
+            local path=$1 predicate=$2 body attempt
+            for attempt in {1..30}; do
+              if body=$(curl -fsS --connect-timeout 1 --max-time 2 "$url$path") &&
+                 jq -e "$predicate" <<<"$body" >/dev/null; then
+                echo "$path ready on attempt $attempt"
+                return 0
+              fi
+              if [[ $(docker inspect -f '{{.State.Running}}' test-chess) != true ]]; then
+                echo "::error::Container stopped while waiting for $path"
+                return 1
+              fi
+              sleep 1
+            done
+            echo "::error::Timed out waiting for $path ($predicate)"
+            return 1
+          }
+          wait_for_json /api/health '.ok == true'
+          curl -fsS --max-time 10 "$url/" | grep -F '<div id="app">' >/dev/null
+          jq -Rs '{pgn:.,confirm:true}' ChessAnalyzer/tests/mate.pgn | curl -fsS -H 'Content-Type: application/json' --data-binary @- "$url/api/imports/pgn" | jq -e '.valid==1'
+          test -s "$RUNNER_TEMP/data/chess-analyzer.db"
+          wait_for_json /api/settings '.engine.ready == true'
+          docker run --rm --network none chess-analyzer:latest node --input-type=module -e '
+            import { Worker } from "./src/queue/worker.js"
+            const worker = new Worker()
+            await worker.boot()
+            await worker.stop()
+            if (!worker.available) process.exit(1)'
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/${{ env.TAR_NAME }}
+          archive: false
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+          if-no-files-found: error
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        if: github.event_name != 'pull_request'
+        with:
+          context: ChessAnalyzer
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha
