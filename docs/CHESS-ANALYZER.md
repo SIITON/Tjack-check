@@ -194,6 +194,8 @@ docker buildx build --platform linux/amd64 --provenance=false --sbom=false --tag
 
 Adapt HusKassan’s CI workflow for main, pull requests and manual runs. Check supported action versions. Smoke-test the actual loaded tar with a temporary mount, check health and root, exercise a real write, verify the DB, and upload the raw tar. Follow the playbook’s non-PR GHCR policy. Leave publication to the owner.
 
+Use the [PR startup loop](NEW-CONTAINER.md#smoke-test-startup-on-every-pr) for health and separately for `.engine.ready` in `/api/settings`. A reset on the first fetch must allow another attempt. Run the synthetic PGN write once.
+
 ### DSM installation and updates for README
 
 1. On the workstation run `powershell -ExecutionPolicy Bypass -File ./build-image.ps1` or obtain the CI artifact. In File Station create `docker/chess-analyzer/data`.

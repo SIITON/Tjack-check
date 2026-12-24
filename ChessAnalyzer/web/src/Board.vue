@@ -2,7 +2,25 @@
 import { computed, ref, watch } from 'vue'
 import { Chess } from 'chess.js'
 import sprite from 'cm-chessboard/assets/pieces/standard.svg?url'
-const props = defineProps({ fen: String, side: String, last: String, interactive: Boolean })
+import { arrowGeometry } from '../../shared/decisions.js'
+const props = defineProps({
+  fen: String,
+  side: String,
+  last: String,
+  interactive: Boolean,
+  arrow: String,
+  tone: String,
+})
+const arrowPath = computed(() => {
+  if (!props.arrow || props.interactive) return
+  const { x, y, distance, angle } = arrowGeometry(props.arrow, props.side)
+  const tip = distance - 12,
+    neck = tip - 33
+  return {
+    transform: `translate(${x} ${y}) rotate(${angle})`,
+    d: `M17 -9 H${neck} V-25 L${tip} 0 L${neck} 25 V9 H17 Z`,
+  }
+})
 const emit = defineEmits(['move'])
 const selected = ref(''),
   choices = ref([])
@@ -52,6 +70,7 @@ function tap(s) {
       "
       :class="{
         dark: s.dark,
+        checked: s.p?.type === 'k' && s.p.color === board.turn() && board.isCheck(),
         lit: last?.includes(s.name) || selected === s.name,
         legal: legal.some((m) => m.to === s.name),
       }"
@@ -63,6 +82,12 @@ function tap(s) {
       </svg>
       <small v-if="i >= 56" aria-hidden="true" class="file" :data-coordinate="s.name[0]"></small>
     </component>
+    <svg v-if="arrowPath" viewBox="0 0 800 800" aria-hidden="true" :class="['board-arrow', tone]">
+      <g :transform="arrowPath.transform">
+        <circle r="13" />
+        <path :d="arrowPath.d" />
+      </g>
+    </svg>
     <div class="promotion" v-if="choices.length">
       Promovera till
       <button
@@ -70,7 +95,7 @@ function tap(s) {
         :key="m.promotion"
         @click="
           emit('move', m.lan);
-          choices = []
+          choices = [];
         "
       >
         {{ names[m.promotion] }}

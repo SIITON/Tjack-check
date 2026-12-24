@@ -45,17 +45,31 @@ jobs:
           set -euo pipefail
           docker load -i "$RUNNER_TEMP/$TAR_NAME"
           docker run -d --name test-chess -p 127.0.0.1:8080:8080 -v "$RUNNER_TEMP/data:/data" chess-analyzer:latest
-          trap 'docker logs test-chess; docker rm -f test-chess' EXIT
+          trap 'docker logs test-chess || true; docker rm -f test-chess || true' EXIT
           url=http://127.0.0.1:8080
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 "$url/api/health" | jq -e '.ok'
-          curl -fsS "$url/" | grep -q '<div id="app">'
+          # A published port can reset connections while the app starts.
+          wait_for_json() {
+            local path=$1 predicate=$2 body attempt
+            for attempt in {1..30}; do
+              if body=$(curl -fsS --connect-timeout 1 --max-time 2 "$url$path") &&
+                 jq -e "$predicate" <<<"$body" >/dev/null; then
+                echo "$path ready on attempt $attempt"
+                return 0
+              fi
+              if [[ $(docker inspect -f '{{.State.Running}}' test-chess) != true ]]; then
+                echo "::error::Container stopped while waiting for $path"
+                return 1
+              fi
+              sleep 1
+            done
+            echo "::error::Timed out waiting for $path ($predicate)"
+            return 1
+          }
+          wait_for_json /api/health '.ok == true'
+          curl -fsS --max-time 10 "$url/" | grep -F '<div id="app">' >/dev/null
           jq -Rs '{pgn:.,confirm:true}' ChessAnalyzer/tests/mate.pgn | curl -fsS -H 'Content-Type: application/json' --data-binary @- "$url/api/imports/pgn" | jq -e '.valid==1'
           test -s "$RUNNER_TEMP/data/chess-analyzer.db"
-          for i in $(seq 1 30); do
-            if curl -fsS "$url/api/settings" | jq -e '.engine.ready'; then break; fi
-            sleep 1
-          done
-          curl -fsS "$url/api/settings" | jq -e '.engine.ready'
+          wait_for_json /api/settings '.engine.ready == true'
           docker run --rm --network none chess-analyzer:latest node --input-type=module -e '
             import { Worker } from "./src/queue/worker.js"
             const worker = new Worker()

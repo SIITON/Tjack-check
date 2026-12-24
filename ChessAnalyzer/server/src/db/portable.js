@@ -142,7 +142,13 @@ function validate(db, data) {
     const run = db.get('SELECT * FROM runs WHERE id=?', j.run)
     if (
       !run ||
-      !['analysis', 'attempt', 'bookmark'].includes(j.kind) ||
+      !['analysis', 'attempt', 'bookmark', 'compare'].includes(j.kind) ||
+      (j.kind === 'compare' &&
+        (run.game !== p.game ||
+          !Number.isInteger(p.ply) ||
+          p.ply < 0 ||
+          p.ply >= db.game(run.game, run.rev).plies.length ||
+          j.total !== 2)) ||
       !['paused', 'cancelled', 'done', 'failed'].includes(j.state) ||
       (j.kind === 'analysis' && (run.game !== p.game || !['quick', 'deep'].includes(p.preset)))
     )

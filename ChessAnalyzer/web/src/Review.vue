@@ -1,6 +1,10 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { Chess } from 'chess.js'
+import { decision } from '../../shared/decisions.js'
+import { frames } from './guide.js'
+import MoveInsight from './MoveInsight.vue'
+import Playback from './Playback.vue'
+import './review.css'
 import {
   ArrowLeftRight,
   ChevronFirst,
@@ -31,15 +35,30 @@ const preset = ref('quick'),
   runId = ref(''),
   moves = ref()
 const fen = computed(() => (index.value ? g.value.plies[index.value - 1].fen : g.value.start))
-const display = computed(() => {
-  if (!variation.value) return fen.value
-  const b = new Chess(fen.value)
-  variation.value.san.slice(0, variantDepth.value).forEach((s) => b.move(s))
-  return b.fen()
-})
+const decisions = computed(() =>
+  g.value.plies.map((p, i) => decision(p, i, pass.value, analysis.value.comparisons?.[i])),
+)
+const last = computed(() => g.value.plies[index.value - 1])
+const before = computed(() => (index.value > 1 ? g.value.plies[index.value - 2].fen : g.value.start))
+const verdict = computed(() => decisions.value[index.value - 1])
+const myMoves = computed(() => g.value.plies.filter((p) => p.mover === me.value))
+const comparing = ref([])
+const frame = computed(() => variation.value?.steps[variantDepth.value])
+const display = computed(() => frame.value?.fen ?? fen.value)
+const arrow = computed(() =>
+  variation.value
+    ? (frame.value.code ?? variation.value.steps[1].code)
+    : verdict.value
+      ? last.value.uci
+      : undefined,
+)
 const pass = computed(() => analysis.value.positions)
 const current = computed(() => pass.value[index.value])
-const card = computed(() => analysis.value.cards.find((c) => c.ply === index.value))
+const card = computed(
+  () =>
+    analysis.value.cards.find((c) => c.ply === index.value - 1) ??
+    analysis.value.cards.find((c) => c.ply === index.value),
+)
 const played = computed(() => g.value.plies[index.value])
 const critical = computed(() =>
   g.value.plies
@@ -78,24 +97,22 @@ async function check() {
       ['running', 'queued', 'paused'].includes(j.state),
   )
   if (job.value) runId.value = job.value.run
+  comparing.value = jobs.filter(
+    (j) => ['compare', 'bookmark'].includes(j.kind) && ['running', 'queued'].includes(j.state),
+  )
   await load()
   clearTimeout(timer)
   if (disposed) return
-  if (
-    job.value ||
-    jobs.some(
-      (j) =>
-        j.kind === 'bookmark' &&
-        j.run === analysis.value.run?.id &&
-        ['running', 'queued'].includes(j.state),
-    )
-  )
+  if (job.value || comparing.value.some((j) => j.run === analysis.value.run?.id))
     timer = setTimeout(check, 1500)
   else refresh()
 }
 onMounted(async () => {
   g.value = await api(path)
-  me.value = side.value = view(g.value, filters.player || settings.players[0]?.name || 'fabrikanten').side
+  me.value = side.value = view(
+    g.value,
+    filters.player || settings.players[0]?.name || 'fabrikanten',
+  ).side
   go(props.index)
   await check()
   if (!disposed) window.addEventListener('keydown', keys)
@@ -110,11 +127,26 @@ function go(n) {
   index.value = Math.max(0, Math.min(n, g.value.plies.length))
   nextTick(() => {
     const el = moves.value?.querySelector('.selected')
+    const tile = document.querySelector('.tiles [aria-current]')
+    if (tile) tile.parentElement.scrollLeft = tile.offsetLeft - tile.parentElement.clientWidth / 2
     if (el) moves.value.scrollTop = el.offsetTop - moves.value.offsetTop - moves.value.clientHeight / 2
   })
 }
 function keys(e) {
   if (e.target.matches('input,textarea,select')) return
+  if (variation.value && ['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) {
+    e.preventDefault()
+    if (e.key === 'Escape') variation.value = null
+    else
+      variantDepth.value = Math.max(
+        0,
+        Math.min(
+          variation.value.steps.length - 1,
+          variantDepth.value + (e.key === 'ArrowRight' ? 1 : -1),
+        ),
+      )
+    return
+  }
   const positions = {
     ArrowLeft: index.value - 1,
     ArrowRight: index.value + 1,
@@ -127,7 +159,7 @@ function keys(e) {
   }
 }
 function nextCritical() {
-  const order = critical.value.map((c) => c.i).sort((a, b) => a - b)
+  const order = critical.value.map((c) => c.i + 1).sort((a, b) => a - b)
   go(order.find((i) => i > index.value) ?? order[0])
 }
 async function start() {
@@ -150,9 +182,20 @@ async function mark() {
   flash(note.value.bookmark ? 'Bokmärke tillagt' : 'Bokmärke borttaget')
   await check()
 }
+function preview(route, step = 0) {
+  variation.value = route
+  variantDepth.value = step
+  if (window.innerWidth <= 950) document.querySelector('.play')?.scrollIntoView({ block: 'start' })
+}
 function line(v, k) {
-  variation.value = v
-  variantDepth.value = k
+  preview({ name: 'Nästa drag', tone: 'best', steps: frames(fen.value, v.pv) }, k)
+}
+async function deepen() {
+  await api(path + '/analysis/compare', { run: analysis.value.run.id, ply: index.value - 1 })
+  await check()
+}
+function nextOwn() {
+  go((myMoves.value.find((p) => p.ply > index.value) ?? myMoves.value[0]).ply)
 }
 </script>
 <template>
@@ -168,7 +211,9 @@ function line(v, k) {
         <Board
           :fen="display"
           :side="side"
-          :last="variation ? variation.pv[variantDepth - 1] : g.plies[index - 1]?.uci"
+          :last="variation ? frame.code : last?.uci"
+          :arrow="arrow"
+          :tone="variation?.tone ?? verdict?.tone"
         />
         <div class="row spread player">
           <strong
@@ -196,12 +241,57 @@ function line(v, k) {
             <ChevronLast />
           </button>
         </div>
-        <button v-else class="primary wide" @click="go(index)">Tillbaka till partiet</button>
+        <Playback
+          v-else
+          :route="variation"
+          :step="variantDepth"
+          @step="variantDepth = $event"
+          @exit="go(index)"
+        />
+        <div v-if="pass.length && myMoves.length && !variation" class="quality-strip">
+          <div class="row spread">
+            <strong>Mina drag · {{ color(me) }}</strong>
+            <button class="link" @click="nextOwn">Nästa eget drag <ArrowRight /></button>
+          </div>
+          <div class="tiles">
+            <button
+              v-for="p in myMoves"
+              :key="p.ply"
+              :class="decisions[p.ply - 1]?.tone"
+              :aria-current="index === p.ply ? 'step' : null"
+              :title="decisions[p.ply - 1]?.label"
+              :aria-label="'Drag ' + p.number + ' · ' + (decisions[p.ply - 1]?.label || 'Väntar')"
+              @click="go(p.ply)"
+            >
+              {{ p.number }}
+            </button>
+          </div>
+        </div>
       </div>
       <section class="panel stack">
+        <MoveInsight
+          v-if="verdict"
+          :decision="verdict"
+          :move="last"
+          :fen="before"
+          :own="last.mover === me"
+          :active="variation?.name"
+          :allow="settings.engine.ready && analysis.run?.state === 'done' && g.rev === g.revision"
+          :busy="comparing.some((j) => j.run === analysis.run?.id && j.payload.ply === index - 1)"
+          @preview="preview"
+          @deepen="deepen"
+        />
+        <div v-else-if="pass.length && !index" class="intro-review">
+          <h2>Följ dina drag</h2>
+          <p>Välj ett drag för att jämföra det med motorns förslag. Alla värden anges i bönder.</p>
+          <button class="primary" v-if="myMoves.length" @click="nextOwn">
+            Visa mitt första drag <ArrowRight />
+          </button>
+        </div>
         <div class="row spread">
           <strong
-            >{{ index ? 'Efter ' + g.plies[index - 1].san : 'Startställning' }}
+            >{{ variation ? 'Partiet · ' : ''
+            }}{{ index ? 'Efter ' + g.plies[index - 1].san : 'Startställning' }}
             {{ played ? '· före ' + played.san : '· slut' }}</strong
           ><button
             :class="['icon', { chosen: note.bookmark }]"
@@ -213,7 +303,13 @@ function line(v, k) {
             <Bookmark />
           </button>
         </div>
-        <div class="row">
+        <div class="row" v-if="critical.length || card">
+          <button v-if="critical.length" @click="nextCritical">
+            Nästa kritiska läge <ArrowRight />
+          </button>
+          <a v-if="card" class="button primary" :href="'#/practice/' + card.card">Försök igen</a>
+        </div>
+        <div class="row" :class="{ recheck: pass.length && !job }">
           <label
             >Min färg<select v-model="me" @change="side = me">
               <option value="w">Vit</option>
@@ -258,6 +354,13 @@ function line(v, k) {
             @click="go(p.ply)"
           >
             <span>{{ p.number }}{{ p.mover === 'w' ? '.' : '…' }}</span> {{ p.san }}
+            <i
+              v-if="decisions[p.ply - 1]"
+              :class="['quality-dot', decisions[p.ply - 1].tone]"
+              :title="decisions[p.ply - 1].label"
+              role="img"
+              :aria-label="decisions[p.ply - 1].label"
+            ></i>
             <small v-if="p.clock != null">{{ Math.round(p.clock) }} s</small
             ><Bookmark v-if="g.notes.some((n) => n.ply === p.ply && n.bookmark)" />
           </button>
@@ -266,8 +369,8 @@ function line(v, k) {
           <p v-if="!critical.length">
             Inga stora svängningar hittades för {{ color(me).toLowerCase() }}.
           </p>
-          <button v-for="c in critical" :key="c.i" @click="go(c.i)">
-            Före {{ g.plies[c.i].san }} · {{ c.mate || c.cp + ' cp' }}
+          <button v-for="c in critical" :key="c.i" @click="go(c.i + 1)">
+            Drag {{ g.plies[c.i].number }} · {{ c.mate || c.cp + ' cp' }}
             <span>{{ analysis.cards.some((a) => a.ply === c.i) ? 'Kontrollerat' : 'Preliminärt' }}</span>
           </button>
         </div>
@@ -299,24 +402,24 @@ function line(v, k) {
             </button>
           </div>
         </div>
-        <div v-if="current" class="stack eval">
+        <details v-if="current" class="eval">
+          <summary>Motordata · {{ score(current) }} i partiet</summary>
+          <p>
+            Värdena anges i bönder. Plus gynnar vit. Första analysen jämför före och efter draget. En
+            djupkontroll jämför båda valen från samma läge med 500 000 noder per sökning.
+          </p>
           <div class="row spread">
-            <strong>{{ score(current) }}</strong
-            ><small v-if="current.depth"
+            <strong>{{ score(current) }}</strong><small v-if="current.depth"
               >Djup {{ current.depth }} · {{ current.nodes.toLocaleString('sv-SE') }} noder</small
             >
           </div>
           <Line
             :line="current"
-            title="Motorns förslag"
+            title="Fortsättning från aktuell ställning"
             :active="variation ? variantDepth : 0"
             @select="line"
           />
-        </div>
-        <div class="row">
-          <button v-if="critical.length" @click="nextCritical">Nästa kritiska läge <ArrowRight /></button
-          ><a v-if="card" class="button primary" :href="'#/practice/' + card.card">Försök igen</a>
-        </div>
+        </details>
       </section>
     </div>
     <section class="panel stack" v-if="pass.length">
@@ -333,7 +436,7 @@ function line(v, k) {
         :value="analysis.run?.id"
         @change="
           runId = $event.target.value;
-          load()
+          load();
         "
         v-if="analysis.runs?.length"
       >

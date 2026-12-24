@@ -2,6 +2,14 @@
 
 Local checks on 23–24 December 2026, Europe/Stockholm. All games were synthetic. All player HTTP requests were mocked. The release tag, source, weights and development dependencies were downloaded from their public distributors. No personal archive, shared data volume or NAS was accessed.
 
+## Follow-up · PR startup and visual review
+
+- The first health request in the reported PR failed with curl 56, followed by pipeline exit 4. Added the [reusable startup pattern](../docs/NEW-CONTAINER.md#smoke-test-startup-on-every-pr) to both the app and shared NAS playbooks. `bash ChessAnalyzer/tests/readiness.sh` from repository root with jq exercises the workflow helper directly. It recovers after simulated reset, refusal, empty, false and partial responses, and expects failures for timeout and container exit. `actionlint -color=false .github/workflows/docker-image.yml` passed.
+- Built the updated tar with `powershell -ExecutionPolicy Bypass -File ./build-image.ps1` in ChessAnalyzer. The new local tar is 221,071,360 bytes, SHA-256 `b271445ace0e823a260c94771e4a97d0fb3b298accbe6675d7cbcad4b4f2b0ce`. Ran the workflow's Bash smoke block locally with Docker Desktop, a disposable mount and the synthetic PGN. Curl returned 52 (empty reply) on attempt one, health succeeded on attempt two, the write and database check passed, and engine readiness and offline self-test passed. No hosted Actions run was dispatched. The Docker 20.10.3 run below covered the earlier tar.
+- `node --test "test/*.test.js"` in server passed 17 tests with Stockfish 19, including two-search persistence, deduplication, colour signs, uncertainty, mate, draw and board orientation. From web, `node --test tests/guide.test.js` passed with branches, promotion, mate and castling. The production build and `node tests/journey.js` passed in Chrome. All 14 captured states passed the automated accessibility checks with zero external browser requests. The journey tested deep comparison, both arrows after a board flip, playing the actual line through mate, moving through the alternative, note persistence and hidden practice solutions.
+
+The remainder records the initial implementation and its original artifact.
+
 ## Results in implementation order
 
 | Slice | Evidence |

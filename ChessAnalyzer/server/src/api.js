@@ -6,7 +6,7 @@ import { installSync, enqueueSync, username } from './imports/sync.js'
 import { manual } from './imports/import.js'
 import { requireThat } from './queue/worker.js'
 import { summary, stats, filtered } from './stats.js'
-import { scores } from './engine/analysis.js'
+import { scores, comparisons } from './engine/analysis.js'
 import { installPractice, due, attempt, solution, bookmark } from './practice.js'
 import { portable, restore, validatePreferences } from './db/portable.js'
 import { position } from './imports/pgn.js'
@@ -211,7 +211,46 @@ export function api(worker, env = process.env, fetcher) {
         runs.find((r) => r.rev === req.game.rev)
     const cards =
       run?.state === 'done' ? db.all('SELECT card,ply,reason FROM sources WHERE run=?', run.id) : []
-    res.json({ run, runs, cards, positions: run ? scores(db, run.id) : [] })
+    res.json({
+      run,
+      runs,
+      cards,
+      positions: run ? scores(db, run.id) : [],
+      comparisons: run?.state === 'done' ? comparisons(db, run.id) : {},
+    })
+  })
+  app.post('/api/games/:id/analysis/compare', (req, res) => {
+    const { run, ply } = req.body
+    requireThat(
+      Number.isSafeInteger(run) && Number.isInteger(ply) && ply >= 0 && ply < req.game.plies.length,
+      'Välj ett spelat drag',
+    )
+    const record = requireThat(
+      db.get(
+        "SELECT config FROM runs WHERE id=? AND game=? AND rev=? AND state='done'",
+        run,
+        req.key,
+        req.game.rev,
+      ),
+      'Välj en färdig analys av aktuell version',
+      409,
+    )
+    requireThat(worker.available, 'Motorn är inte tillgänglig', 503)
+    requireThat(
+      JSON.parse(record.config).build === worker.engine.build,
+      'Starta en ny analys med aktuell motor',
+      409,
+    )
+    const job = worker.enqueue(
+      'compare',
+      'compare/' + run + '/' + ply,
+      { ply, game: req.key },
+      2,
+      90,
+      false,
+      run,
+    )
+    res.status(202).json({ job })
   })
   app.patch('/api/games/:id/review', (req, res) => {
     const { reviewed } = req.body

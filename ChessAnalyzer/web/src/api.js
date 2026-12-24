@@ -28,6 +28,7 @@ export const labels = {
   sync: 'Synkning',
   attempt: 'Nytt drag',
   bookmark: 'Bokmärke',
+  compare: 'Dragjämförelse',
   added: 'Tillagt',
   valid: 'Redo',
   duplicate: 'Redan sparat',

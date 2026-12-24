@@ -120,7 +120,7 @@ export function installPractice(worker) {
       ctx.advance(job)
     })
   }
-  worker.handlers.bookmark = async (ctx, job) => {
+  worker.handlers.compare = worker.handlers.bookmark = async (ctx, job) => {
     const { db } = ctx
     const g = db.game(db.get('SELECT game FROM runs WHERE id=?', job.run).game)
     const i = job.payload.ply
@@ -130,7 +130,7 @@ export function installPractice(worker) {
     if (!ctx.valid(job)) return
     db.tx(() => {
       checkpoint(db, job.run, i, only || 'deep', result, Date.now() - start)
-      if (job.progress && g.notes.some((n) => n.ply === i && n.bookmark)) {
+      if (job.kind === 'bookmark' && job.progress && g.notes.some((n) => n.ply === i && n.bookmark)) {
         const best = JSON.parse(
           db.get("SELECT score FROM positions WHERE run=? AND ply=? AND restriction='deep'", job.run, i)
             .score,

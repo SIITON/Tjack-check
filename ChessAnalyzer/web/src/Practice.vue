@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref, computed } from 'vue'
-import { Chess } from 'chess.js'
+import Playback from './Playback.vue'
+import { frames } from './guide.js'
 import { ArrowRight, Layers } from '@lucide/vue'
 import { api, color, refresh, score, error } from './api.js'
 import Board from './Board.vue'
@@ -12,12 +13,7 @@ const cards = ref([]),
   move = ref(''),
   waiting = ref(false),
   variation = ref(null)
-const board = computed(() => {
-  if (!variation.value) return card.value.fen
-  const b = new Chess(card.value.fen)
-  variation.value.line.san.slice(0, variation.value.k).forEach((s) => b.move(s))
-  return b.fen()
-})
+const board = computed(() => variation.value?.steps[variation.value.k].fen ?? card.value.fen)
 const rows = computed(() => [
   ['Ditt drag', answer.value.played],
   ['Ditt nya förslag', answer.value.answer],
@@ -58,8 +54,9 @@ async function submit(code, hint = false) {
     waiting.value = false
   }
 }
-function select(line, k) {
-  variation.value = { line, k }
+function select(line, k, title) {
+  variation.value = { line, k, name: title, steps: frames(card.value.fen, line.pv) }
+  if (window.innerWidth <= 950) document.querySelector('.play')?.scrollIntoView({ block: 'start' })
 }
 </script>
 <template>
@@ -68,15 +65,23 @@ function select(line, k) {
       <Board
         :fen="board"
         :side="card.side"
+        :arrow="variation && variation.steps[Math.max(1, variation.k)].code"
+        :tone="variation?.line === answer?.best ? 'best' : 'neutral'"
         :interactive="!answer && !waiting"
         @move="
           (code) => {
-            move = code
-            submit(code)
+            move = code;
+            submit(code);
           }
         "
       />
-      <button v-if="variation" class="wide" @click="variation = null">Tillbaka till läget</button>
+      <Playback
+        v-if="variation"
+        :route="variation"
+        :step="variation.k"
+        @step="variation.k = $event"
+        @exit="variation = null"
+      />
     </div>
     <section class="panel stack">
       <div class="eyebrow">Övning {{ card.id }} · {{ color(card.side) }} vid draget</div>
@@ -132,14 +137,24 @@ function select(line, k) {
               : 'Välj ett drag i en variant för att spela upp den.'
           }}
         </p>
-        <Line
-          v-for="[title, line] in rows"
-          :key="title"
-          :line="line"
-          :title="title + ' · ' + score(line)"
-          :active="variation?.line === line ? variation.k : 0"
-          @select="select"
-        />
+        <div class="practice-routes">
+          <template v-for="[title, line] in rows" :key="title">
+            <button v-if="line" @click="select(line, 0, title)" :aria-pressed="variation?.line === line">
+              {{ title }} · {{ score(line) }} <ArrowRight />
+            </button>
+          </template>
+        </div>
+        <details>
+          <summary>Visa schacknotation</summary>
+          <Line
+            v-for="[title, line] in rows"
+            :key="title"
+            :line="line"
+            :title="title + ' · ' + score(line)"
+            :active="variation?.line === line ? variation.k : 0"
+            @select="(v, k) => select(v, k, title)"
+          />
+        </details>
         <a v-for="s in answer.sources" :key="s.game" :href="'#/game/' + s.game + '/' + s.ply"
           >Tillbaka till parti #{{ s.game }}</a
         >

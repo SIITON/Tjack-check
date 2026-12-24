@@ -143,7 +143,7 @@ Write-Host "Created $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
 Document it with forward slashes, because Simon often uses Git Bash: `powershell -ExecutionPolicy Bypass -File ./build-image.ps1`.
 
 ### .github/workflows/docker-image.yml
-Copy `HusKassan/.github/workflows/docker-image.yml` and change only `TAR_NAME`, the image tag, and the smoke-test requests. Its key points:
+Adapt `HusKassan/.github/workflows/docker-image.yml` for the repository layout, image tag and smoke requests. Always use the startup loop below, even when copying an older workflow.
 - Triggers: push to `main`, PRs to `main`, and `workflow_dispatch`. Permissions: `contents: read`, `packages: write`.
 - Uses `docker/build-push-action` with `platforms: linux/amd64`, `provenance: false`, `sbom: false`, `outputs: type=docker,dest=…tar`, and the `type=gha` cache.
 - Smoke test: `docker load`, run the container with a temp `/data`, poll `/api/health`, fetch `/`, run one real write, and check that the DB file exists.
@@ -151,6 +151,40 @@ Copy `HusKassan/.github/workflows/docker-image.yml` and change only `TAR_NAME`, 
 - On non-PR events: log in to ghcr and push `ghcr.io/<owner>/<repo>:latest` + `sha-<short>`, rebuilt from cache.
 - Check the latest major versions before writing one, e.g. `https://api.github.com/repos/<action>/releases/latest`. When last checked (Sept 2026) they were checkout v7, setup-buildx v4, metadata v6, build-push v7, login v4, upload-artifact v7.
 - Lint the workflow: `docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:latest -color=false`.
+
+### Smoke test startup on every PR
+
+Docker can publish a port before the server listens. During a cold start, a request can be refused, reset (`curl: (56) Recv failure: Connection reset by peer`), or return empty data. With `set -euo pipefail`, a single `curl | jq -e` can exit the step with code 4 when jq receives no JSON. `--retry-connrefused` alone misses resets.
+
+After loading the actual tar, use this Bash pattern on the Linux runner. Adapt the image and port. Use the same container name in the run, trap and inspect commands.
+
+```bash
+set -euo pipefail
+docker run -d --name smoke -p 127.0.0.1:8080:8080 -v "$RUNNER_TEMP/data:/data" "$IMAGE"
+trap 'docker logs smoke || true; docker rm -f smoke || true' EXIT
+url=http://127.0.0.1:8080
+wait_for_json() {
+  local path=$1 predicate=$2 body attempt
+  for attempt in {1..30}; do
+    if body=$(curl -fsS --connect-timeout 1 --max-time 2 "$url$path") &&
+       jq -e "$predicate" <<<"$body" >/dev/null; then
+      echo "$path ready on attempt $attempt"
+      return 0
+    fi
+    if [[ $(docker inspect -f '{{.State.Running}}' smoke) != true ]]; then
+      echo "::error::Container stopped while waiting for $path"
+      return 1
+    fi
+    sleep 1
+  done
+  echo "::error::Timed out waiting for $path ($predicate)"
+  return 1
+}
+wait_for_json /api/health '.ok == true'
+curl -fsS --max-time 10 "$url/" | grep -F '<div id="app">' >/dev/null
+```
+
+Poll additional readiness flags separately when a background service starts later. Keep the actual write outside the loop and verify the mounted database. A retried POST could duplicate data. Check both recovery after a reset and failure when the container exits or the response never becomes ready. Inspect the captured logs for genuine startup failures.
 
 ## 4. Verification checklist (before you tell Simon it's done)
 - [ ] `npm run build` for the web UI, and the server starts locally against a temp `DATA_DIR`.

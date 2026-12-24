@@ -16,6 +16,15 @@ A Swedish, self-hosted archive for **finished standard chess games**. Vue render
 
 Efterdrag är ett fristående projekt utan koppling till Chess.com.
 
+## Visual review
+
+Open an analysed game and choose **Visa mitt första drag**. Use **Nästa eget drag** to skip the opponent's turns or pick a numbered tile in **Mina drag**. The arrow shows the move just played. Flip the board without changing the player being evaluated. **Min färg** changes whose moves the strip follows.
+
+- Select **Ditt drag** and **Motorns val** to compare paths from the same board. When they agree, one path is enough. **Spela upp** follows a line with Swedish descriptions of the moves. Use the arrow buttons to step through it, jump to a highlighted capture, promotion or check, and press **Stäng variant** to return. The move list and evaluation graph remain anchored to the real game.
+- **Första analys** compares successive White-relative positions from the mover's perspective. **Fördjupa draget** queues two searches from the same position with the full move history, each at 500,000 nodes. The second search allows only the played move. **Djupkontroll** uses the saved pair, including pairs already computed during analysis. A comparison leaves the training schedule unchanged.
+- Green indicates a matching choice, a winning mate line or checkmate. Blue indicates a different move within 0.30 pawns of the engine choice. Gold starts at 0.31, red at 0.80 and **Stort tapp** at 2.00 pawns. A mate threat, draw or inconclusive result has its own description. Scores estimate the position, so a change of one pawn does not necessarily mean a pawn was captured.
+- **Motordata** keeps the precise evaluation, depth, node count and notation available. For spoiler-free play start in **Träna**. Visual playback there unlocks only after an attempt or an explicit reveal.
+
 ## Local Docker
 
 From the repository root, using Docker Desktop with Linux containers enabled, run

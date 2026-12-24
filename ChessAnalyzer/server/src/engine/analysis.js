@@ -32,6 +32,20 @@ export function scores(db, run) {
     .all("SELECT ply,score,ms FROM positions WHERE run=? AND restriction='' ORDER BY ply", run)
     .map((p) => ({ ...JSON.parse(p.score), ms: p.ms }))
 }
+// A pair is usable only after both searches for the same decision have finished.
+export function comparisons(db, run) {
+  const rows = db.all(
+    `SELECT b.ply, b.score AS best, a.score AS played
+     FROM positions b JOIN runs r ON r.id=b.run
+     JOIN plies p ON p.game=r.game AND p.rev=r.rev AND p.ply=b.ply+1
+     JOIN positions a ON a.run=b.run AND a.ply=b.ply AND a.restriction=p.uci
+     WHERE b.run=? AND b.restriction='deep'`,
+    run,
+  )
+  return Object.fromEntries(
+    rows.map(({ ply, best, played }) => [ply, { best: JSON.parse(best), played: JSON.parse(played) }]),
+  )
+}
 export function candidates(game, pass, side) {
   return game.plies
     .filter((p) => p.mover === side)
