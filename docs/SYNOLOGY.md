@@ -29,6 +29,7 @@ These are hard-won facts about the target. Where something has been **verified**
   - No `profiles`, `develop` or other newer-only keys.
   - ✅ Verified with `docker/compose:1.28.5 config`.
 - **Healthcheck:** `wget -qO- http://127.0.0.1:<port>/api/health || exit 1`. busybox wget is in Alpine; curl isn't.
+- **PR smoke tests** must wait for successful HTTP and JSON checks after `docker run`. A published port can reset the connection before Node is ready. Use the [bounded startup loop](NEW-CONTAINER.md#smoke-test-startup-on-every-pr) before testing any writes.
 - **Time zone:** install `tzdata` in the image and set `TZ=Europe/Stockholm`.
 - **Runs as root** by default. That's fine for bind mounts into `/volume1/docker/...`. If you add a non-root `USER`, the owner has to fix folder permissions in DSM; avoid that unless needed.
 
