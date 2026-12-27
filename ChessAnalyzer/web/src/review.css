@@ -63,8 +63,7 @@
 .review .recheck svg {
   display: none;
 }
-.insight,
-.intro-review {
+.insight {
   display: grid;
   gap: 12px;
   padding-bottom: 12px;
@@ -79,16 +78,6 @@
   color: var(--tone);
   font-size: clamp(1.14rem, 2vw, 1.52rem);
   letter-spacing: -0.04em;
-}
-.stamp {
-  display: grid;
-  place-items: center;
-  width: 47px;
-  height: 47px;
-  background: var(--tint);
-  border-radius: 16px;
-  color: var(--tone);
-  flex-shrink: 0;
 }
 .stamp svg {
   width: 25px;
@@ -199,17 +188,6 @@
   outline: 2px solid var(--tone);
   outline-offset: 1px;
 }
-.quality-dot {
-  background: var(--tone);
-  border-radius: 50%;
-  border: 1px solid white;
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
-.moves .selected .quality-dot {
-  background: var(--tint);
-}
 .playback {
   border-radius: 14px;
   background: #fffefa;
@@ -287,10 +265,6 @@
   .confidence {
     white-space: normal;
     width: min-content;
-  }
-  .stamp {
-    width: 37px;
-    height: 37px;
   }
   .choices .route {
     padding: 7px;

@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { installSync, enqueueSync, username } from './imports/sync.js'
 import { manual } from './imports/import.js'
 import { requireThat } from './queue/worker.js'
-import { summary, stats, filtered } from './stats.js'
+import { summary, stats, filtered, archive } from './stats.js'
 import { scores, comparisons } from './engine/analysis.js'
 import { installPractice, due, attempt, solution, bookmark } from './practice.js'
 import { portable, restore, validatePreferences } from './db/portable.js'
 import { position } from './imports/pgn.js'
 import { day } from '../../shared/calc.js'
+import { progress } from './progress.js'
 
 const hash = (s) => createHash('sha256').update(s).digest()
 const equal = (a, b) => timingSafeEqual(hash(a), hash(b))
@@ -157,10 +158,11 @@ export function api(worker, env = process.env, fetcher) {
   )
   app.get('/api/games', (req, res) => {
     const limit = Math.min(100, id(req.query.limit || '30'))
-    res.json(filtered(db, req.query, limit, (id(req.query.page || '1') - 1) * limit))
+    res.json(archive(db, req.query, limit, (id(req.query.page || '1') - 1) * limit))
   })
   app.get('/api/events', (req, res) => res.json(standings(db, String(req.query.event || ''))))
   app.get('/api/stats', (req, res) => res.json(stats(db, req.query)))
+  app.get('/api/practice/progress', (req, res) => res.json(progress(db)))
   app.post('/api/batch', (req, res) => {
     const night = req.body.night
     requireThat(typeof night === 'boolean', 'Välj körsätt')
@@ -188,7 +190,8 @@ export function api(worker, env = process.env, fetcher) {
       'Partiet finns inte',
       404,
     )
-    if (req.method !== 'GET') requireThat(req.game.rev === req.game.revision, 'Ny version finns', 409)
+    if (req.method !== 'GET')
+      requireThat(req.game.rev === req.game.revision, 'Ny version finns', 409)
     next()
   })
   app.get('/api/games/:id', (req, res) => res.json(req.game))
@@ -267,7 +270,10 @@ export function api(worker, env = process.env, fetcher) {
     const { ply, rev } = req.body
     const g = req.game
     requireThat(g.rev === rev, 'Läs in den nya versionen', 409)
-    requireThat(Number.isInteger(ply) && ply >= 0 && ply <= g.plies.length, 'Kontrollera dragnumret')
+    requireThat(
+      Number.isInteger(ply) && ply >= 0 && ply <= g.plies.length,
+      'Kontrollera dragnumret',
+    )
     const prev = g.notes.find((n) => n.ply === ply)
     const { note = '', tags = '', bookmark: marked = 0 } = { ...prev, ...req.body }
     requireThat(
@@ -332,7 +338,8 @@ export function api(worker, env = process.env, fetcher) {
     const status = err.status || 500
     if (status === 500 && env.NODE_ENV === 'test') console.error(err.stack)
     res.status(status).json({
-      error: status === 500 ? 'Serverfel' : err.type ? 'Kontrollera format och storlek' : err.message,
+      error:
+        status === 500 ? 'Serverfel' : err.type ? 'Kontrollera format och storlek' : err.message,
     })
   })
   return app

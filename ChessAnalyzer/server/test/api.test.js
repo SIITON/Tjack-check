@@ -9,6 +9,7 @@ import { Worker } from '../src/queue/worker.js'
 import { compare, schedule, record, day, nightKey } from '../../shared/calc.js'
 import { portable, restore } from '../src/db/portable.js'
 import { summary, stats } from '../src/stats.js'
+import { progress } from '../src/progress.js'
 import { manual } from '../src/imports/import.js'
 import { standings } from '../src/events.js'
 const pgn = readFileSync(new URL('../../tests/mate.pgn', import.meta.url), 'utf8')
@@ -23,7 +24,10 @@ test('first success, reset, Stockholm midnight, alternate wins and score', () =>
   const cp = (raw) => ({ raw, best: String(raw), kind: 'cp' })
   assert.equal(compare(cp(50), cp(20)), 'pass')
   assert.equal(compare(cp(50), cp(90)), 'verify')
-  assert.equal(compare({ kind: 'mate', raw: 1, best: 'a' }, { kind: 'mate', raw: 5, best: 'b' }), 'pass')
+  assert.equal(
+    compare({ kind: 'mate', raw: 1, best: 'a' }, { kind: 'mate', raw: 5, best: 'b' }),
+    'pass',
+  )
 })
 test(
   'real analysis, hidden prompt, first try, inbox, dashboard token scope, origin and portable restore',
@@ -37,7 +41,14 @@ test(
     const server = app.listen(0, '127.0.0.1')
     const owner = 'Basic ' + Buffer.from('user:test').toString('base64')
     const bearer = 'Bearer dashboard'
-    async function call(path, body, status = 200, auth = owner, method = body ? 'POST' : 'GET', origin) {
+    async function call(
+      path,
+      body,
+      status = 200,
+      auth = owner,
+      method = body ? 'POST' : 'GET',
+      origin,
+    ) {
       const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
         method,
         headers: {
@@ -90,6 +101,7 @@ test(
       const card = analysis.cards.find((c) => c.ply === 2).card
       assert.ok(!JSON.stringify(snap).includes('Fixture'))
       assert.equal((await call('games?inbox=1')).rows.length, 1)
+      assert.equal((await call('games?inbox=1&quality=1')).rows[0].grades, undefined)
       const prompts = await call('practice/due')
       assert.deepEqual(Object.keys(prompts[0]).sort(), ['due', 'fen', 'id', 'side', 'streak'])
       await call('practice/' + card + '/attempts', { move: 'a1a8' }, 400)
@@ -115,12 +127,28 @@ test(
       })
       const s = await call('stats?player=FixtureWhite')
       assert.equal(s.overall.covered, 1)
+      assert.equal(s.quality.covered, 2)
+      assert.equal(s.quality.counts.blunder, 1)
+      assert.equal(s.quality.samples.blunder.ply, 3)
+      assert.equal(s.quality.phases[0].n, 2)
+      const black = await call('stats?player=fixtureblack')
+      assert.equal(black.quality.covered, 2)
+      assert.equal(black.quality.counts.blunder, 0)
+      assert.equal(black.quality.samples.best.side, 'b')
+      assert.deepEqual(
+        (await call('games?player=fixtureblack&quality=1')).rows[0].grades,
+        black.quality.counts,
+      )
+      const practice = await call('practice/progress')
+      assert.equal(practice.xp, 2)
+      await call('practice/progress', null, 401, bearer)
       assert.equal(s.practice.passed, 0)
       assert.equal(s.practice.hints, 1)
       const backup = await call('export')
       const copy = new Store()
       restore(new Worker(copy), backup, 'ÅTERSTÄLL')
       assert.deepEqual(stats(copy, { player: 'FixtureWhite' }), s)
+      assert.deepEqual(progress(copy), practice)
       copy.close()
       backup.data.plies[0].uci = 'a1b3'
       await call('import', { backup, confirm: 'ÅTERSTÄLL' }, 400)

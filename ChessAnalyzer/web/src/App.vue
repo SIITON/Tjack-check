@@ -67,7 +67,9 @@ onMounted(() => {
         >
           <component :is="icon" />{{ label
           }}<b v-if="name === 'practice' && settings.duePositions">{{ settings.duePositions }}</b
-          ><b v-if="name === 'review' && settings.unreviewedGames">{{ settings.unreviewedGames }}</b>
+          ><b v-if="name === 'review' && settings.unreviewedGames">{{
+            settings.unreviewedGames
+          }}</b>
         </a></template
       >
     </nav>
@@ -112,7 +114,9 @@ onMounted(() => {
         <a v-if="['games', 'review'].includes(page)" class="button primary" href="#/import"
           ><Plus />Importera</a
         >
-        <a v-if="page === 'import' || page === 'game'" class="button" href="#/games">Till arkivet</a>
+        <a v-if="page === 'import' || page === 'game'" class="button" href="#/games"
+          >Till arkivet</a
+        >
       </div>
     </header>
     <p v-if="settings.engine.problem" class="warn">
@@ -142,6 +146,7 @@ onMounted(() => {
       :key="route.join('/')"
       :id="Number(route[1])"
       :index="Number(route[2]) || 0"
+      :perspective="route[3]"
     />
     <Practice v-if="page === 'practice'" :key="route.join('/')" :id="route[1]" />
     <Stats v-if="page === 'stats'" :key="version" />
