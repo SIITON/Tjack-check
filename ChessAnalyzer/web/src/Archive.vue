@@ -14,6 +14,8 @@ import {
 import { api, filters, settings, labels, date, instant, color } from './api.js'
 import Board from './Board.vue'
 import Filters from './Filters.vue'
+import TrainingPulse from './TrainingPulse.vue'
+import { grades } from '../../shared/decisions.js'
 const props = defineProps(['inbox'])
 const results = ref(null),
   page = ref(1),
@@ -24,7 +26,11 @@ let timer,
 async function get() {
   const req = ++seq
   const data = await api(
-    'games?' + new URLSearchParams({ ...(props.inbox ? { inbox: 1 } : filters), page: page.value }),
+    'games?' +
+      new URLSearchParams({
+        ...(props.inbox ? { inbox: 1 } : { ...filters, quality: 1 }),
+        page: page.value,
+      }),
   )
   if (req === seq) results.value = data
 }
@@ -71,8 +77,8 @@ const status = (g) =>
           <div class="eyebrow"><span class="dot"></span> Ditt första parti</div>
           <h2>Hitta draget som<br />vände partiet.</h2>
           <p>
-            Spela upp ett avslutat parti, hitta de avgörande lägena och prova ett nytt drag innan du ser
-            motorns förslag.
+            Spela upp ett avslutat parti, hitta de avgörande lägena och prova ett nytt drag innan du
+            ser motorns förslag.
           </p>
           <a class="button gold" href="#/import"><ClipboardPaste />Klistra in PGN</a>
           <button class="subtle" @click="demo" :disabled="busy">
@@ -104,13 +110,16 @@ const status = (g) =>
       </div>
     </template>
     <template v-else>
+      <TrainingPulse v-if="!inbox && !filters.player" :archive="true" />
       <Filters v-if="!inbox" />
       <div class="row spread section-title">
         <h2>{{ results.total }} {{ results.total === 1 ? 'parti' : 'partier' }}</h2>
         <a href="#/import/sync" v-if="!inbox"
           >Senaste synkning ·
           {{
-            instant(settings.players.find((p) => p.name === (filters.player || 'fabrikanten'))?.lastSync)
+            instant(
+              settings.players.find((p) => p.name === (filters.player || 'fabrikanten'))?.lastSync,
+            )
           }}</a
         >
       </div>
@@ -140,15 +149,33 @@ const status = (g) =>
             >
           </div>
           <div>
-            <strong>{{ g.opening || g.event || '–' }}</strong
-            ><span><Clock3 /> {{ g.speed || 'Okänt tempo' }} {{ g.control }}</span>
+            <strong>{{ g.opening || g.event || '–' }}</strong><span
+              ><Clock3 /> {{ g.speed || 'Okänt tempo' }} {{ g.control }}</span
+            >
           </div>
-          <span :class="['pill', { green: g.run }]">{{ status(g) }}</span><ChevronRight />
+          <div class="game-state">
+            <b :class="['pill', { green: g.run }]">{{ status(g) }}</b>
+            <div class="grade-preview" v-if="g.grades">
+              <template v-for="k in ['brilliant', 'best', 'book', 'mistake', 'blunder']" :key="k">
+                <b
+                  v-if="g.grades[k]"
+                  :class="'g-' + k"
+                  :title="grades[k][0]"
+                  :aria-label="grades[k][0] + ' ' + g.grades[k]"
+                  role="img"
+                >
+                  {{ grades[k][1] }} {{ g.grades[k] }}
+                </b>
+              </template>
+            </div>
+          </div>
+          <ChevronRight />
         </a>
       </section>
       <div class="spread row section-title">
         <small
-          >Resultat ur {{ filters.player && !inbox ? filters.player + 's' : 'vits' }} perspektiv</small
+          >Resultat ur
+          {{ filters.player && !inbox ? filters.player + 's' : 'vits' }} perspektiv</small
         >
         <div class="row" v-if="results.total > 30">
           <button

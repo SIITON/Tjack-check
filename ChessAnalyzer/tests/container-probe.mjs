@@ -45,6 +45,11 @@ const { positions } = await get('games/1/analysis')
 assert.equal(positions.length, 5)
 assert.equal(positions[3].best, 'd8h4')
 assert.equal(positions[4].outcome, '0-1')
+const { quality } = await get('stats?player=Local')
+assert.equal(quality.covered, 2)
+assert.equal(quality.counts.blunder, 1)
+assert.equal(quality.samples.blunder.ply, 3)
+assert.equal((await get('practice/progress')).xp, 0)
 console.log(
   'Verified',
   process.argv[2],

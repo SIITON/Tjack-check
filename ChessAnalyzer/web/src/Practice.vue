@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref, computed } from 'vue'
 import Playback from './Playback.vue'
+import TrainingPulse from './TrainingPulse.vue'
 import { frames } from './guide.js'
 import { ArrowRight, Layers } from '@lucide/vue'
 import { api, color, refresh, score, error } from './api.js'
@@ -60,6 +61,7 @@ function select(line, k, title) {
 }
 </script>
 <template>
+  <TrainingPulse :attempt="answer?.id" />
   <div class="review" v-if="card">
     <div class="play">
       <Board
@@ -70,8 +72,8 @@ function select(line, k, title) {
         :interactive="!answer && !waiting"
         @move="
           (code) => {
-            move = code;
-            submit(code);
+            move = code
+            submit(code)
           }
         "
       />
@@ -139,7 +141,11 @@ function select(line, k, title) {
         </p>
         <div class="practice-routes">
           <template v-for="[title, line] in rows" :key="title">
-            <button v-if="line" @click="select(line, 0, title)" :aria-pressed="variation?.line === line">
+            <button
+              v-if="line"
+              @click="select(line, 0, title)"
+              :aria-pressed="variation?.line === line"
+            >
               {{ title }} · {{ score(line) }} <ArrowRight />
             </button>
           </template>

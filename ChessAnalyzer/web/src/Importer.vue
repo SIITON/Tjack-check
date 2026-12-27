@@ -3,6 +3,12 @@ import { ref, onMounted, watch } from 'vue'
 import { ClipboardPaste, FolderOpen, CloudDownload } from '@lucide/vue'
 import { api, labels, filters, settings, refresh, error, instant } from './api.js'
 const props = defineProps(['initial'])
+const samples = {
+  Damoffret:
+    '[Event "Damoffret"]\n[White "Vitspelare"]\n[Black "Svartspelare"]\n[Result "1-0"]\n[SetUp "1"]\n[FEN "5r1k/6pp/7N/8/2Q5/8/8/K7 w - - 0 1"]\n\n1. Qg8+ Rxg8 2. Nf7# 1-0',
+  Öppningsfällan:
+    '[Event "Öppningsfällan"]\n[White "Vitspelare"]\n[Black "Svartspelare"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5# 1-0',
+}
 const tab = ref(props.initial || 'paste'),
   pgn = ref(''),
   preview = ref(null),
@@ -74,6 +80,12 @@ async function sync() {
       </button>
     </div>
     <template v-if="tab !== 'sync'">
+      <div v-if="tab === 'paste' && !pgn && !busy" class="row">
+        <small>Fyll i ett provparti</small>
+        <button v-for="(sample, title) in samples" :key="title" @click="pgn = sample">
+          {{ title }}
+        </button>
+      </div>
       <label v-if="tab === 'paste'"
         >PGN för avslutade partier<textarea
           v-model="pgn"
@@ -84,7 +96,9 @@ async function sync() {
         ></textarea>
       </label>
       <label v-else>Välj PGN-fil<input type="file" accept=".pgn,.txt" @change="file" /></label>
-      <small>Standard­schack · Högst 4 MiB och 200 partier. Endast huvudvarianten spelas upp.</small>
+      <small
+        >Standard­schack · Högst 4 MiB och 200 partier. Endast huvudvarianten spelas upp.</small
+      >
       <div v-if="preview" class="stack">
         <h3>{{ preview.valid }} av {{ preview.total }} godkända</h3>
         <div class="scroll">
@@ -111,7 +125,8 @@ async function sync() {
     <form v-else @submit.prevent="sync" class="stack">
       <h2>Offentlig spelhistorik</h2>
       <p>
-        Hämtar bara avslutade partier. Nya partier kan dröja. Du kan alltid klistra in en PGN direkt.
+        Hämtar bara avslutade partier. Nya partier kan dröja. Du kan alltid klistra in en PGN
+        direkt.
       </p>
       <div class="row">
         <label>Användarnamn<input list="players" v-model.trim="name" required /></label>
@@ -131,12 +146,13 @@ async function sync() {
         ><label>Till<input type="month" v-model="to" required /></label>
       </div>
       <label class="check"
-        ><input type="checkbox" v-model="rescan" /> Kontrollera äldre månader igen när cachetiden gått
-        ut</label
+        ><input type="checkbox" v-model="rescan" /> Kontrollera äldre månader igen när cachetiden
+        gått ut</label
       >
       <div><button class="primary">Starta synkning</button></div>
       <div v-for="p in history?.players" :key="p.id">
-        {{ p.name }} · Senast synkad {{ instant(p.lastSync) }} · Nyaste parti {{ instant(p.newest) }}
+        {{ p.name }} · Senast synkad {{ instant(p.lastSync) }} · Nyaste parti
+        {{ instant(p.newest) }}
       </div>
     </form>
     <p class="muted">Efterdrag är ett fristående projekt utan koppling till Chess.com.</p>

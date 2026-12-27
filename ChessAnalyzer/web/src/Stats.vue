@@ -3,6 +3,8 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api, filters, percent } from './api.js'
 import Standings from './Standings.vue'
 import Filters from './Filters.vue'
+import GradeCard from './GradeCard.vue'
+import { Crosshair, ArrowRight } from '@lucide/vue'
 const tournament = ref(false)
 const data = ref(null),
   group = ref('segments')
@@ -14,6 +16,15 @@ const options = {
   events: 'Tävlingar',
 }
 const totals = computed(() => data.value.overall)
+const focus = computed(
+  () =>
+    data.value.quality.phases
+      .filter((p) => p.errors)
+      .sort((a, b) => b.errors - a.errors || b.errors / b.n - a.errors / a.n)[0],
+)
+function jump(s) {
+  location.hash = '/game/' + s.game + '/' + s.ply + '/' + s.side
+}
 let timer,
   seq = 0
 async function get() {
@@ -51,10 +62,71 @@ function explore(r) {
           ]"
           :key="k"
         >
-          <small>{{ k }}</small
-          ><b>{{ v }}</b>
+          <small>{{ k }}</small><b>{{ v }}</b>
         </div>
       </div>
+      <div v-if="data.quality.covered" class="columns training-report">
+        <section class="panel stack">
+          <div class="row spread">
+            <h2>Dragprofil</h2>
+            <small>{{ filters.player || 'Vits perspektiv' }}</small>
+          </div>
+          <GradeCard
+            :counts="data.quality.counts"
+            :covered="data.quality.covered"
+            :total="data.quality.moves"
+            :archive="true"
+            @pick="jump(data.quality.samples[$event])"
+          />
+        </section>
+        <section class="panel stack">
+          <div class="eyebrow"><Crosshair /> Träningsfokus</div>
+          <h2>
+            {{
+              focus
+                ? 'Börja med ' +
+                  { Öppning: 'öppningen', Mittspel: 'mittspelet', Slutspel: 'slutspelet' }[
+                    focus.label
+                  ]
+                : 'Inga stora tapp i urvalet'
+            }}
+          </h2>
+          <p v-if="focus">
+            Här finns flest misstag och blundrar i urvalet.
+            {{
+              {
+                Öppning: 'Kontrollera vilka pjäser som är oskyddade innan du flyttar en bonde.',
+                Mittspel: 'Titta efter motståndarens schackar, slag och hot före varje drag.',
+                Slutspel: 'Räkna hur snabbt kungarna kan nå en fribonde.',
+              }[focus.label]
+            }}
+          </p>
+          <div v-for="p in data.quality.phases" :key="p.label" class="phase">
+            <div class="row spread">
+              <strong>{{ p.label }}</strong
+              ><small>{{
+                p.n ? p.errors + ' av ' + p.n + ' · ' + percent(p.errors / p.n) : 'Inga drag'
+              }}</small>
+            </div>
+            <div class="bar">
+              <i :style="{ width: (p.n ? (100 * p.errors) / p.n : 0) + '%' }"></i>
+            </div>
+          </div>
+          <small
+            >Misstag och blundrar per bedömt drag, utan övrigt. Öppning till och med drag 10.
+            Slutspel vid högst 14 pjäs­poäng totalt utan bönder och kungar. Små urval är
+            osäkra.</small
+          >
+          <button v-if="focus" class="primary" @click="jump(focus.sample)">
+            Studera drag {{ focus.sample.number }} mot {{ focus.sample.opponent }} <ArrowRight />
+          </button>
+        </section>
+      </div>
+      <section v-else class="panel stack">
+        <h2>Dragprofil</h2>
+        <p>Analysera ett parti i urvalet för att följa dragbetyg och hitta lägen att träna på.</p>
+        <a href="#/games">Välj parti →</a>
+      </section>
       <section class="panel stack">
         <div class="row spread">
           <h2>Resultat</h2>
@@ -92,8 +164,7 @@ function explore(r) {
                     v-if="['events', 'opponents'].includes(group)"
                     @click="explore(r)"
                   >
-                    {{ r.label }}</button
-                  ><span v-else>{{ r.label }}</span>
+                    {{ r.label }}</button><span v-else>{{ r.label }}</span>
                 </td>
                 <td>{{ r.n }}</td>
                 <td>{{ r.wins }} / {{ r.draws }} / {{ r.losses }}</td>
@@ -125,8 +196,9 @@ function explore(r) {
               :key="r.label"
               :title="'Drag ' + r.label + ' · ' + r.swings + ' / ' + r.n"
             >
-              <b>{{ r.swings }}</b
-              ><i :style="{ height: Math.max(3, (80 * r.swings) / r.n) + 'px' }"></i
+              <b>{{ r.swings }}</b><i
+                :style="{ height: Math.max(3, (80 * r.swings) / r.n) + 'px' }"
+              ></i
               ><small>{{ r.label }}</small>
             </div>
           </div>
@@ -135,12 +207,13 @@ function explore(r) {
         <section class="panel stack">
           <h3>Klockan vid turens början</h3>
           <div v-for="r in data.clocks" :key="r.label" class="row spread">
-            <span>{{ r.label }}</span
-            ><strong>{{ r.swings }} / {{ r.n }} · {{ percent(r.swings / r.n) }}</strong>
+            <span>{{ r.label }}</span><strong
+              >{{ r.swings }} / {{ r.n }} · {{ percent(r.swings / r.n) }}</strong
+            >
           </div>
           <small
-            >Uppskattning från samma spelares föregående klocka vid enkel tidskontroll. Övriga visas som
-            okänd tid.</small
+            >Uppskattning från samma spelares föregående klocka vid enkel tidskontroll. Övriga visas
+            som okänd tid.</small
           >
         </section>
       </div>

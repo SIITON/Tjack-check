@@ -1,4 +1,19 @@
-# Verification · first release
+# Verification · ChessAnalyzer
+
+## Move grades and training · 27 December 2026
+
+All tests used synthetic games and disposable storage. No account sync, publication, deployment or hosted workflow run. The updated artifact is separate from the prior release.
+
+- Windows Node 22.23.3 with Stockfish 19 and `nn-1a298aa575a0.nnue`. In server, `node --test "test/*.test.js"` passed 21/21, including the 39 legal opening lines, both colours, partial counts, restricted comparisons, restore, per-card XP, reveals, streaks and the Stockholm DST boundary. `node --no-experimental-fetch --test test/first.test.js` passed independently. The [PowerShell smoke test](tests/smoke.ps1) passed against a disposable loopback process.
+- In web, `node --test tests/guide.test.js` passed 2/2. Built with `node node_modules/vite/bin/vite.js build` and ran `node tests/journey.js` with Chrome. 28 views across 1440, 1280, 390 and 320 px widths passed the page-width and axe WCAG A/AA checks. No external browser requests or page errors. Tested side switching, cycling grades, two-choice practice and results, XP after a legal attempt, both example games and opening a grade from filtered statistics. Screenshots in `.local/screens` stay out of Git.
+- At 50,000 nodes, **Damoffret** from `5r1k/6pp/7N/8/2Q5/8/8/K7 w - - 0 1` produced `Qg8+ Rxg8 Nf7#`. White received one Briljant and one Bäst. **Öppningsfällan** produced two Bokdrag, two Bra and three Bäst for White in this run. The four-ply fixture's second White move was a Blunder for allowing mate. Search results can vary by build and budget.
+- Built from ChessAnalyzer with `docker buildx build --platform linux/amd64 --provenance=false --sbom=false --tag chess-analyzer:latest --output "type=docker,dest=.local/chess-analyzer-v11.tar" .`. The new tar is 221,086,720 bytes, SHA-256 `82acc811a2d9da9d8b4c36cfe246d8d40a6a3b43a8ff3018b0689b77a9230a54`.
+
+- Loaded this exact tar with `docker load` in a disposable, offline `docker:20.10.3-dind` daemon. Ran `node /app/tests/container-probe.mjs initial`, restarted the app and repeated with `restart`. Health, root, PGN write, DB, Stockfish 19, review state, grade totals, blunder location and progress passed on Alpine Node 22.24.0. All 21 server tests passed again in the loaded image with networking disabled. The disposable daemon was removed.
+
+Outstanding checks include physical phones, screen readers and performance on a large private archive. The opening guide has limited coverage, and the sacrifice rule deliberately covers a small subset of excellent tactical moves. No database or portable export format change was needed.
+
+## Earlier builds
 
 Local checks on 23–24 December 2026, Europe/Stockholm. All games were synthetic. All player HTTP requests were mocked. The release tag, source, weights and development dependencies were downloaded from their public distributors. No personal archive, shared data volume or NAS was accessed.
 

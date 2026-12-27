@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Chess } from 'chess.js'
 import sprite from 'cm-chessboard/assets/pieces/standard.svg?url'
-import { arrowGeometry } from '../../shared/decisions.js'
+import { arrowGeometry, grades } from '../../shared/decisions.js'
 const props = defineProps({
   fen: String,
   side: String,
@@ -10,6 +10,8 @@ const props = defineProps({
   interactive: Boolean,
   arrow: String,
   tone: String,
+  grade: String,
+  targets: Array,
 })
 const arrowPath = computed(() => {
   if (!props.arrow || props.interactive) return
@@ -54,7 +56,8 @@ function tap(s) {
   else if (to.length === 1) {
     emit('move', to[0].lan)
     selected.value = ''
-  } else selected.value = selected.value !== s.name && s.p?.color === board.value.turn() ? s.name : ''
+  } else
+    selected.value = selected.value !== s.name && s.p?.color === board.value.turn() ? s.name : ''
 }
 </script>
 <template>
@@ -73,14 +76,26 @@ function tap(s) {
         checked: s.p?.type === 'k' && s.p.color === board.turn() && board.isCheck(),
         lit: last?.includes(s.name) || selected === s.name,
         legal: legal.some((m) => m.to === s.name),
+        target: targets?.includes(s.name),
       }"
       @click="tap(s)"
     >
-      <small v-if="i % 8 === 0" aria-hidden="true" class="rank" :data-coordinate="s.name[1]"></small>
+      <small
+        v-if="i % 8 === 0"
+        aria-hidden="true"
+        class="rank"
+        :data-coordinate="s.name[1]"
+      ></small>
       <svg v-if="s.p" viewBox="0 0 40 40" aria-hidden="true">
         <use :href="sprite + '#' + s.p.color + s.p.type" />
       </svg>
       <small v-if="i >= 56" aria-hidden="true" class="file" :data-coordinate="s.name[0]"></small>
+      <span
+        v-if="grade && !interactive && last?.slice(2, 4) === s.name"
+        :class="['grade-mark', 'on-square', 'g-' + grade]"
+        aria-hidden="true"
+        >{{ grades[grade][1] }}</span
+      >
     </component>
     <svg v-if="arrowPath" viewBox="0 0 800 800" aria-hidden="true" :class="['board-arrow', tone]">
       <g :transform="arrowPath.transform">
@@ -95,7 +110,7 @@ function tap(s) {
         :key="m.promotion"
         @click="
           emit('move', m.lan);
-          choices = [];
+          choices = []
         "
       >
         {{ names[m.promotion] }}

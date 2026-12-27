@@ -22,8 +22,31 @@ Open an analysed game and choose **Visa mitt första drag**. Use **Nästa eget d
 
 - Select **Ditt drag** and **Motorns val** to compare paths from the same board. When they agree, one path is enough. **Spela upp** follows a line with Swedish descriptions of the moves. Use the arrow buttons to step through it, jump to a highlighted capture, promotion or check, and press **Stäng variant** to return. The move list and evaluation graph remain anchored to the real game.
 - **Första analys** compares successive White-relative positions from the mover's perspective. **Fördjupa draget** queues two searches from the same position with the full move history, each at 500,000 nodes. The second search allows only the played move. **Djupkontroll** uses the saved pair, including pairs already computed during analysis. A comparison leaves the training schedule unchanged.
-- Green indicates a matching choice, a winning mate line or checkmate. Blue indicates a different move within 0.30 pawns of the engine choice. Gold starts at 0.31, red at 0.80 and **Stort tapp** at 2.00 pawns. A mate threat, draw or inconclusive result has its own description. Scores estimate the position, so a change of one pawn does not necessarily mean a pawn was captured.
+- The symbol beside the piece shows the grade. Follow the arrow to see where it moved. Where available, **Visa på brädet** jumps to a fork, a forced reply, a capture without an immediate legal recapture or mate in the first four half-moves of the selected line. Fork highlights cover pawn or knight attacks on at least two kings, queens or rooks. Scores estimate the position. A change of one pawn need not mean a pawn was captured.
 - **Motordata** keeps the precise evaluation, depth, node count and notation available. For spoiler-free play start in **Träna**. Visual playback there unlocks only after an attempt or an explicit reveal.
+
+## Move grades and training
+
+Try **Importera → Klistra in PGN → Damoffret** for a queen sacrifice or **Öppningsfällan** for a longer opening. Both buttons fill the form with synthetic PGNs. Preview, confirm the import, open the game and choose **Analysera** to see a report. Confirmed examples count in the archive like any imported game.
+
+**Partirapport** opens with an analysed game. On a phone the tally appears first. Select either player and tap a grade. When several moves qualify, tap the grade counter to cycle through them. **Alla betyg** reopens the report. One primary grade per assessed move keeps the totals additive. The longest streak counts consecutive moves by the selected player graded good or higher, including book. Unfinished analysis shows coverage. Old runs work without a new search.
+
+| Grade | Local rule |
+| --- | --- |
+| Briljant !! | Stockfish chooses a non-capturing knight, bishop, rook or queen move. The best line captures the piece immediately on its destination. Both evaluations show forced mate for the mover. This intentionally narrow rule misses other creative sacrifices. |
+| Bäst ★ | Engine choice or immediate checkmate, unless a more specific grade applies. |
+| Utmärkt ! | Another winning mate line or at most 10 centipawns lost. |
+| Bra ✓ | Loss of 11–30 centipawns. |
+| Inexakt ?! | Loss of 31–79 centipawns. |
+| Misstag ? | Loss of 80–199 centipawns. |
+| Blunder ?? | Loss of at least 200 centipawns or allowing a forced mate that the engine choice avoids. |
+| Bokdrag | Exact prefix of a line from the [39-line local guide](shared/openings.js), from the normal start. Requires a matching engine choice or at most 30 centipawns lost in a pawn evaluation. No transposition lookup. |
+| Övrigt | Includes draws on the board, unavoidable mate and inconclusive evaluations. Excluded from the good-move ratio. Missing evaluations wait for analysis. |
+
+These are Efterdrag estimates. A complete deep comparison takes precedence and may change the grade. **Statistik → Dragprofil** uses the latest completed analysis per current game revision with the selected filters. Choose **fabrikanten** or a friend for that player's games on both sides. All-player totals use White. Tap a grade to open its most recent example. **Träningsfokus** selects the phase with the most mistakes and blunders, breaking ties by rate. Opening covers moves 1–10. Endgame takes priority when the combined non-pawn material excluding kings is at most 14 points (3 for each minor piece, 5 for rooks, 9 for queens).
+
+- **Dragduellen** offers up to five shuffled mistakes or blunders from the selected side of a completed analysis. Preview two choices, pick one and explore the replies, then revisit the positions from the round results. The score belongs to that round only. It never schedules a search, awards XP or updates practice intervals.
+- **Träna** has a daily goal of attempting one position without revealing the answer. The first conclusive attempt per card per Stockholm day earns 10 XP for a pass or 2 for a miss. A reveal first blocks points for the card that day. Uncertain attempts do not count. The streak survives until a full day is missed. Every 50 XP earns a level. The archive and practice screen show the last seven days. XP belongs to the shared local archive and is reconstructed from attempts after restore. Player filters only affect game metrics.
 
 ## Local Docker
 
@@ -58,6 +81,7 @@ node bench.js
 Set-Location ../web
 npm ci
 npm run build
+node --test tests/guide.test.js
 npm run journey
 Set-Location ..
 powershell -ExecutionPolicy Bypass -File ./tests/smoke.ps1

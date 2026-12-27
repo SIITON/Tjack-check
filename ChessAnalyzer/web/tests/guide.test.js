@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import { DEFAULT_POSITION } from 'chess.js'
 import { frames, routes } from '../src/guide.js'
 const white = { mover: 'w', uci: 'g2g4' }
+test('explain legal tactical consequences without suggesting a move on the prompt', () => {
+  const fork = frames('3k3q/8/8/6N1/8/8/K7/8 w - - 0 1', ['g5f7'])
+  assert.equal(fork[0].tactic, undefined)
+  assert.deepEqual(fork[1].tactic.targets, ['d8', 'h8'])
+  const mate = frames('5r1k/6pp/7N/8/2Q5/8/8/K7 w - - 0 1', ['c4g8', 'f8g8', 'h6f7'])
+  assert.equal(mate[1].tactic.title, 'Tvingat svar')
+  assert.equal(mate[2].tactic, undefined) // The knight could recapture the rook instead of mating.
+  assert.equal(
+    frames('7k/8/8/8/4q3/8/K7/4R3 w - - 0 1', ['e1e4'])[1].tactic.title,
+    'Inget direkt återslag',
+  )
+  assert.equal(mate[3].tactic.title, 'Schackmatt')
+})
 test('guided branches start on the same board and narrate verified consequences', () => {
   const start = frames(DEFAULT_POSITION, ['f2f3', 'e7e5'])[2].fen
   const options = routes(

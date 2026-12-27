@@ -1,0 +1,643 @@
+/* A short symbol stays readable when the grade has to share a square with a piece. */
+.g-brilliant {
+  --tone: #006572;
+  --tint: #d3f6f7;
+  --badge: #00737c;
+}
+.g-best {
+  --tone: #1c6241;
+  --tint: #dff4e3;
+  --badge: #267647;
+}
+.g-excellent {
+  --tone: #405f24;
+  --tint: #ebf4d9;
+  --badge: #547328;
+}
+.g-good {
+  --tone: #295c85;
+  --tint: #deecfa;
+  --badge: #376b9c;
+}
+.g-inaccuracy {
+  --tone: #814f03;
+  --tint: #fff0ca;
+  --badge: #956007;
+}
+.g-mistake {
+  --tone: #963e0d;
+  --tint: #ffead9;
+  --badge: #b14a11;
+}
+.g-blunder {
+  --tone: #a22939;
+  --tint: #ffe1e7;
+  --badge: #bb3043;
+}
+.g-book {
+  --tone: #61418a;
+  --tint: #f1e8fc;
+  --badge: #7754a5;
+}
+.g-other {
+  --tone: #495a68;
+  --tint: #ebeff0;
+  --badge: #586b79;
+}
+.grade-mark {
+  display: inline-grid;
+  place-items: center;
+  font:
+    900 0.96rem/1 'Manrope Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: white;
+  background: var(--badge);
+}
+.grade-mark svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+.board .square.target::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border: 3px solid #ffc13d;
+  border-radius: 20%;
+  box-shadow: 0 0 0 2px #623700cc;
+}
+.grade-mark.stamp {
+  width: 46px;
+  height: 46px;
+  font-size: 1.55rem;
+  box-shadow: 0 0 0 4px var(--tint);
+  margin: 3px;
+}
+.grade-mark.on-square {
+  position: absolute;
+  right: 1%;
+  top: 1%;
+  z-index: 1;
+  width: clamp(20px, 4.7cqw, 35px);
+  font-size: clamp(0.76rem, 2.7cqw, 1.3rem);
+  height: auto;
+  aspect-ratio: 1;
+  border: 1.5px solid white;
+  box-shadow: 0 3px 8px #0e222855;
+  pointer-events: none;
+}
+.moves .grade-mark {
+  width: 22px;
+  height: 22px;
+  font-size: 0.78rem;
+}
+.moves .selected .grade-mark {
+  box-shadow: 0 0 0 1px white;
+}
+.review .tiles button {
+  min-width: 44px;
+  min-height: 42px;
+  gap: 4px;
+  padding-inline: 8px;
+  background: var(--tint, #ebeeea);
+  color: var(--tone, var(--muted));
+}
+.tiles b {
+  font-weight: 850;
+  font-size: 0.86rem;
+}
+.review .report-link {
+  margin-block: -6px;
+}
+.report-link .link {
+  min-height: 36px;
+  font-size: 0.86rem;
+}
+.report-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: #edf0ea;
+  padding: 4px;
+  border-radius: 13px;
+}
+.report-players button {
+  border: 1px solid transparent;
+  gap: 0;
+  background: transparent;
+  padding-inline: 8px;
+  min-height: 40px;
+}
+.report-players span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.report-players i {
+  flex-shrink: 0;
+}
+.report-players [aria-pressed='true'] {
+  background: var(--paper);
+  border-color: #b8c8bc;
+  box-shadow: 0 2px 6px #1336380d;
+}
+.grade-card {
+  display: grid;
+  gap: 10px;
+}
+.game-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.grade-preview {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 185px;
+}
+.grade-preview:empty {
+  display: none;
+}
+.grade-preview b {
+  padding: 4px 7px;
+  font-size: 0.81rem;
+  border-radius: 7px;
+  background: var(--tint);
+  color: var(--tone);
+}
+.game-state .pill {
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .game-state {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .panel.list {
+    padding: 0;
+  }
+}
+.game-report {
+  scroll-margin: 12px;
+}
+.with-report .game-report + .panel {
+  margin-top: 0;
+}
+.with-report {
+  row-gap: 14px;
+}
+.grade-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  background: radial-gradient(ellipse at 82% 0%, #295955, transparent 70%), #133638;
+  color: #fff;
+  border-radius: 13px;
+  gap: 12px;
+}
+.grade-summary div:last-child {
+  text-align: right;
+}
+.grade-summary strong {
+  display: block;
+  font-size: 1.85rem;
+  letter-spacing: -0.04em;
+  color: #ffda90;
+  font-variant-numeric: tabular-nums;
+}
+.grade-summary small {
+  color: #f5eede;
+  letter-spacing: 0;
+  font-size: 0.94rem;
+}
+.grade-summary span {
+  font-size: 0.8rem;
+  color: #deeee6;
+  font-weight: 650;
+}
+.grade-bar {
+  height: 8px;
+  display: flex;
+  gap: 2px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e9ede6;
+}
+.grade-bar i {
+  background: var(--badge);
+}
+.grade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.grade-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: var(--tint);
+  border: 1px solid transparent;
+  color: var(--tone);
+  padding: 6px 8px;
+  gap: 7px;
+  font-size: 0.88rem;
+}
+.grade-choice:hover:enabled {
+  border-color: var(--tone);
+  background: var(--tint);
+}
+.grade-choice b {
+  margin-left: auto;
+  font-size: 1.05rem;
+}
+.grade-choice > svg {
+  width: 13px;
+  margin-left: -4px;
+}
+.grade-choice:disabled {
+  background: #f6f6f2;
+  color: #566266;
+  opacity: 1;
+}
+.grade-choice:disabled b {
+  padding-right: 9px;
+}
+.grade-guide {
+  font-size: 0.86rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 6px;
+}
+.grade-guide summary {
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+}
+.grade-guide p {
+  margin-block: 7px;
+}
+.training-report .panel {
+  margin-top: 0;
+}
+.training-report .phase {
+  padding: 10px 0;
+}
+.phase .bar {
+  height: 10px;
+  margin-top: 8px;
+}
+.phase .bar i {
+  background: #be5336;
+}
+.duel-launch {
+  background: #fff0d6;
+  color: #654205;
+  border: 1px solid #f4d395;
+}
+.duel-launch:hover {
+  background: #ffdfaa;
+}
+.duel {
+  scroll-margin: 10px;
+}
+.duel-track {
+  display: flex;
+  gap: 5px;
+}
+.duel-track i {
+  height: 6px;
+  flex: 1;
+  background: var(--rule);
+  border-radius: 8px;
+}
+.duel-track .won {
+  background: #267647;
+}
+.duel-track .lost {
+  background: #bb3043;
+}
+.duel-option {
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 60px;
+}
+.duel-option b {
+  background: #ecf0e9;
+  border-radius: 50%;
+  height: 32px;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.duel-option[aria-pressed='true'] {
+  background: #e4f2e7;
+  border-color: var(--teal);
+}
+.duel-option[aria-pressed='true'] b {
+  background: var(--teal);
+  color: white;
+}
+.duel-option small {
+  display: block;
+}
+.duel-option svg {
+  margin-left: auto;
+}
+.pulse {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top left, #2c5956, transparent 58%), #133638;
+  color: #fffdf3;
+  margin-bottom: 22px;
+}
+.pulse-level,
+.habit strong,
+.mission strong,
+.gain {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pulse-level {
+  gap: 14px;
+}
+.pulse-level strong {
+  display: block;
+  font-size: 1.4rem;
+  letter-spacing: -0.025em;
+}
+.pulse small,
+.pulse p {
+  color: #d2e7df;
+  font-size: 0.81rem;
+}
+.xp-ring {
+  border-radius: 50%;
+  padding: 5px;
+  background: conic-gradient(#fac973 var(--earned), #527372 0);
+}
+.xp-ring span {
+  display: grid;
+  place-items: center;
+  background: #143738;
+  color: #ffe1a4;
+  width: 54px;
+  height: 54px;
+  font-size: 1.55rem;
+  font-weight: 850;
+  border-radius: 50%;
+}
+.pulse strong svg {
+  color: #ffcf80;
+}
+.week {
+  display: flex;
+  gap: 5px;
+  margin-top: 9px;
+}
+.week span {
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  width: 25px;
+  height: 25px;
+  background: #315554;
+  color: #e4f0e9;
+}
+.week span.active {
+  background: #ace2ca;
+  color: #0b483e;
+}
+.week .today {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.week svg {
+  width: 16px;
+  stroke-width: 3;
+}
+.mission small {
+  display: block;
+  margin-top: 6px;
+}
+.pulse-rules {
+  width: 100%;
+  font-size: 0.8rem;
+  color: #c5e8dc;
+}
+.pulse-rules p {
+  margin-top: 6px;
+}
+.gain {
+  font-weight: 800;
+  color: #ffda90;
+  margin-top: 5px;
+}
+.pulse .gold {
+  padding: 12px 18px;
+}
+@media (min-width: 951px) {
+  .with-report .play {
+    grid-row: 1/3;
+  }
+  .page-game .play {
+    max-width: min(640px, max(420px, calc(100dvh - 255px)));
+  }
+  .page-game .review {
+    grid-template-columns: minmax(0, 1.14fr) minmax(365px, 1fr);
+  }
+  .page-game header {
+    margin-bottom: 16px;
+  }
+  .page-game {
+    padding-top: 25px;
+  }
+}
+@media (max-width: 950px) {
+  .game-report {
+    grid-row: 1;
+  }
+  .duel .play {
+    max-width: min(100%, max(260px, calc(100dvh - 492px)));
+  }
+  .duel .panel {
+    gap: 10px;
+  }
+}
+@media (max-width: 1120px) {
+  .pulse {
+    gap: 14px;
+    padding: 18px;
+  }
+  .pulse .gold {
+    padding: 10px;
+  }
+}
+@media (max-width: 759px) {
+  .pulse {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 15px 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .pulse-level {
+    gap: 9px;
+  }
+  .pulse .xp-ring span {
+    width: 38px;
+    height: 38px;
+    font-size: 1.3rem;
+  }
+  .pulse-level strong {
+    font-size: 1.2rem;
+  }
+  .pulse small {
+    font-size: 0.74rem;
+  }
+  .week {
+    gap: 3px;
+  }
+  .week span {
+    width: clamp(17px, 4.6vw, 23px);
+    height: 22px;
+    font-size: 0.64rem;
+    border-radius: 5px;
+  }
+  .pulse-rules {
+    grid-column: 2;
+    align-self: center;
+    justify-self: end;
+  }
+  .pulse-rules[open] {
+    grid-column: 1/-1;
+  }
+  .page-game .eyebrow {
+    display: none;
+  }
+  .page-game h1 {
+    font-size: 1.55rem;
+  }
+  .page-game header .button {
+    min-height: 40px;
+    font-size: 0.86rem;
+  }
+  .page-game {
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+  .page-game .player {
+    min-height: 36px;
+  }
+  .page-game .duel .player {
+    min-height: 32px;
+  }
+  .page-game .duel .player button {
+    min-height: 36px;
+  }
+  .duel-option {
+    min-height: 48px;
+    padding-block: 6px;
+  }
+  .duel .panel p {
+    font-size: 0.87rem;
+  }
+  .grade-mark.stamp {
+    width: 37px;
+    height: 37px;
+    font-size: 1.24rem;
+  }
+  .page-game .navboard button {
+    height: 44px;
+  }
+  .grade-card {
+    gap: 8px;
+  }
+  .grade-summary {
+    padding: 12px 14px;
+  }
+  .grade-summary strong {
+    font-size: 1.5rem;
+  }
+  .grade-grid {
+    gap: 5px;
+  }
+  .grade-choice {
+    font-size: 0.85rem;
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  .grade-choice .grade-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 0.82rem;
+  }
+  .report-players button {
+    font-size: 0.86rem;
+  }
+  .moves button {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .page-practice .pulse {
+    padding-block: 12px;
+    gap: 10px;
+  }
+  .page-practice header {
+    margin-bottom: 12px;
+  }
+  .page-practice .review {
+    gap: 10px;
+  }
+  .page-practice .eyebrow {
+    display: none;
+  }
+  .page-practice {
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+}
+@media (max-width: 365px) {
+  .grade-choice > svg {
+    display: none;
+  }
+  .grade-choice:disabled b {
+    padding-right: 0;
+  }
+  .grade-choice {
+    font-size: 0.79rem;
+    gap: 4px;
+  }
+  .pulse .xp-ring {
+    display: none;
+  }
+  .pulse .gold {
+    font-size: 0.82rem;
+    padding-inline: 6px;
+  }
+  .moves button {
+    padding: 4px;
+    gap: 3px;
+    font-size: 0.84rem;
+  }
+  .moves button span {
+    min-width: 16px;
+  }
+}

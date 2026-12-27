@@ -1,43 +1,35 @@
 <script setup>
 import { computed } from 'vue'
-import {
-  ArrowRight,
-  BadgeCheck,
-  CircleHelp,
-  ScanSearch,
-  TrendingDown,
-  Trophy,
-  Minus,
-} from '@lucide/vue'
+import { ArrowRight, ScanSearch, BookOpen, Lightbulb } from '@lucide/vue'
 import sprite from 'cm-chessboard/assets/pieces/standard.svg?url'
-import { advantage } from '../../shared/decisions.js'
+import { advantage, grades } from '../../shared/decisions.js'
 import { routes } from './guide.js'
 const props = defineProps(['decision', 'move', 'fen', 'own', 'busy', 'allow', 'active'])
 defineEmits(['preview', 'deepen'])
-const symbols = {
-  best: Trophy,
-  good: BadgeCheck,
-  neutral: CircleHelp,
-  caution: Minus,
-  danger: TrendingDown,
-}
 const options = computed(() => routes(props.fen, props.move, props.decision, props.own))
-const selected = computed(() => options.value.find((c) => c.name === props.active) ?? options.value[0])
+const selected = computed(
+  () => options.value.find((c) => c.name === props.active) ?? options.value[0],
+)
 const reply = computed(() => selected.value.steps[2])
+const lesson = computed(() => selected.value.steps.findIndex((s) => s.tactic))
 const turningPoint = computed(() =>
   selected.value.steps.findIndex((s, i) => i > 2 && i <= 8 && s.event),
 )
 </script>
 <template>
-  <div class="insight" :class="decision.tone">
+  <div class="insight" :class="[decision.tone, 'g-' + decision.grade]">
     <div class="verdict" aria-live="polite">
-      <div class="stamp"><component :is="symbols[decision.tone]" /></div>
+      <div class="grade-mark stamp" aria-hidden="true">
+        <BookOpen v-if="decision.grade === 'book'" /><template v-else>{{
+          grades[decision.grade][1]
+        }}</template>
+      </div>
       <div>
         <small
           >{{ own ? 'Ditt drag' : 'Motståndarens drag' }} {{ move.number }} ·
           {{ move.mover === 'w' ? 'Vit' : 'Svart' }}</small
         >
-        <h2>{{ decision.label }}</h2>
+        <h2>{{ grades[decision.grade][0] }}</h2>
       </div>
       <small class="confidence">{{
         decision.deep
@@ -47,7 +39,9 @@ const turningPoint = computed(() =>
             : 'Första analys'
       }}</small>
     </div>
-    <p>{{ decision.reason }}</p>
+    <p>
+      <strong>{{ decision.label }} · </strong>{{ decision.reason }}
+    </p>
     <div class="choices">
       <button
         v-for="(option, k) in options"
@@ -64,15 +58,25 @@ const turningPoint = computed(() =>
           <span class="piece-word">{{ option.steps[1].name }}</span>
           {{ option.steps[1].from }} <ArrowRight /> {{ option.steps[1].to }}
         </strong>
-        <span v-if="option.steps[1].promotion">Förvandling till {{ option.steps[1].promotion }}</span>
+        <span v-if="option.steps[1].promotion"
+          >Förvandling till {{ option.steps[1].promotion }}</span
+        >
         <small>{{ advantage(k ? decision.best : decision.played) }}</small>
       </button>
     </div>
     <p class="reply" v-if="reply">
       <b>Svar på {{ selected.name.toLowerCase() }}</b> {{ reply.text }}
     </p>
+    <button v-if="lesson > 0" class="turning-point" @click="$emit('preview', selected, lesson)">
+      <Lightbulb />
+      <span
+        ><small>{{ selected.steps[lesson].tactic.title }} · Visa på brädet</small
+        >{{ selected.steps[lesson].tactic.text }}</span
+      >
+      <ArrowRight />
+    </button>
     <button
-      v-if="turningPoint > 0"
+      v-else-if="turningPoint > 0"
       class="turning-point"
       @click="$emit('preview', selected, turningPoint)"
     >

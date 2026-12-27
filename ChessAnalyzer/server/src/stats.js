@@ -1,5 +1,6 @@
 import { view, day, record, swing, offset } from '../../shared/calc.js'
-import { scores } from './engine/analysis.js'
+import { scores, comparisons } from './engine/analysis.js'
+import { errors, emptyCounts, reviewGame, report } from '../../shared/decisions.js'
 import { due } from './practice.js'
 import { now } from './db/store.js'
 
@@ -98,8 +99,49 @@ export function groupStats(items, key) {
     })
     .sort((a, b) => b.n - a.n)
 }
+// A material-based endgame takes precedence, including in custom starting positions.
+export function phase(fen, number) {
+  const value = { n: 3, b: 3, r: 5, q: 9 }
+  let material = 0
+  for (const piece of fen.split(' ')[0].toLowerCase()) material += value[piece] ?? 0
+  return material <= 14 ? 'Slutspel' : number <= 10 ? 'Öppning' : 'Mittspel'
+}
+function readGrades(db, game) {
+  const plies = db.all(
+    'SELECT number,mover,san,clock,uci,fen FROM plies WHERE game=? AND rev=? ORDER BY ply',
+    game.id,
+    game.revision,
+  )
+  if (!game.run) return { plies }
+  const pass = scores(db, game.run)
+  const start = db.get(
+    'SELECT start FROM revisions WHERE game=? AND rev=?',
+    game.id,
+    game.revision,
+  ).start
+  const grades = reviewGame(start, plies, pass, comparisons(db, game.run))
+  return { plies, pass, start, grades }
+}
+export function archive(db, q, limit, skip) {
+  const page = filtered(db, q, limit, skip)
+  if (q.quality === '1' && q.inbox !== '1') {
+    for (const game of page.rows) {
+      if (!game.run) continue
+      const { plies, grades } = readGrades(db, game)
+      game.grades = report(plies, grades, game.side).counts
+    }
+  }
+  return page
+}
 export function stats(db, q) {
   const { rows } = filtered(db, q)
+  const quality = {
+    counts: emptyCounts(),
+    samples: {},
+    moves: 0,
+    covered: 0,
+    phases: ['Öppning', 'Mittspel', 'Slutspel'].map((label) => ({ label, n: 0, errors: 0 })),
+  }
   const clocks = new Map(),
     numbers = new Map()
   const push = (map, label, d) => {
@@ -109,11 +151,7 @@ export function stats(db, q) {
     if (d.weight >= 100) row.swings++
   }
   for (const r of rows) {
-    const plies = db.all(
-      'SELECT number,mover,san,clock FROM plies WHERE game=? AND rev=? ORDER BY ply',
-      r.id,
-      r.revision,
-    )
+    const { plies, pass, start, grades } = readGrades(db, r)
     r.sequence = plies
       .slice(0, 4)
       .map((p) => p.san)
@@ -121,10 +159,30 @@ export function stats(db, q) {
     r.reply = plies[4]?.san
     r.decisions = []
     if (!r.run) continue
-    const pass = scores(db, r.run)
     let previous = null
     plies.forEach((p, i) => {
       if (p.mover !== r.side) return
+      quality.moves++
+      const grade = grades[i]?.grade
+      if (grade) {
+        quality.covered++
+        quality.counts[grade]++
+        const sample = {
+          game: r.id,
+          ply: i + 1,
+          number: p.number,
+          side: r.side,
+          opponent: r.opponent,
+        }
+        quality.samples[grade] ??= sample
+        const label = phase(i ? plies[i - 1].fen : start, p.number)
+        const group = quality.phases.find((row) => row.label === label)
+        if (grade !== 'other') group.n++
+        if (errors.includes(grade)) {
+          group.errors++
+          group.sample ??= sample
+        }
+      }
       const d = { ...swing(pass[i], pass[i + 1], p.mover), number: p.number }
       r.decisions.push(d)
       const simple = /^\d+(\+\d+)?$/.test(r.control)
@@ -142,6 +200,7 @@ export function stats(db, q) {
     'SELECT status FROM attempts WHERE id IN (SELECT min(id) FROM attempts GROUP BY card)',
   )
   return {
+    quality,
     overall: groupStats(rows, () => 'Alla')[0] || record([]),
     segments: groupStats(rows, segment),
     openings: groupStats(

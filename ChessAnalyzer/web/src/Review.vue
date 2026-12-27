@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { decision } from '../../shared/decisions.js'
+import { grades, report, reviewGame, errors } from '../../shared/decisions.js'
+import GradeCard from './GradeCard.vue'
+import Duel from './Duel.vue'
 import { frames } from './guide.js'
 import MoveInsight from './MoveInsight.vue'
 import Playback from './Playback.vue'
@@ -15,13 +17,16 @@ import {
   Check,
   ArrowRight,
   Play,
+  ChartNoAxesColumn,
+  Swords,
+  X,
 } from '@lucide/vue'
 import { swing, view } from '../../shared/calc.js'
 import { api, filters, settings, edit, flush, score, color, flash, refresh, date } from './api.js'
 import Board from './Board.vue'
 import EvalGraph from './EvalGraph.vue'
 import Line from './Line.vue'
-const props = defineProps(['id', 'index'])
+const props = defineProps(['id', 'index', 'perspective'])
 const g = ref(),
   analysis = ref({ positions: [], cards: [] }),
   index = ref(0),
@@ -36,10 +41,44 @@ const preset = ref('quick'),
   moves = ref()
 const fen = computed(() => (index.value ? g.value.plies[index.value - 1].fen : g.value.start))
 const decisions = computed(() =>
-  g.value.plies.map((p, i) => decision(p, i, pass.value, analysis.value.comparisons?.[i])),
+  reviewGame(g.value.start, g.value.plies, pass.value, analysis.value.comparisons),
 )
+const summary = computed(() => report(g.value.plies, decisions.value, me.value))
+const showReport = ref(false),
+  chosenGrade = ref(''),
+  duel = ref(false)
+const matches = computed(() =>
+  myMoves.value.filter((p) => decisions.value[p.ply - 1]?.grade === chosenGrade.value),
+)
+const challenges = computed(() =>
+  myMoves.value.filter((p) => errors.includes(decisions.value[p.ply - 1]?.grade)),
+)
+function jumpToGrade(key) {
+  chosenGrade.value = key
+  const ply = (matches.value.find((p) => p.ply > index.value) ?? matches.value[0])?.ply
+  if (ply) go(ply, true)
+}
+function showBoard() {
+  nextTick(() => {
+    const board = document.querySelector('.play')
+    if (board && (window.innerWidth <= 950 || board.getBoundingClientRect().bottom < 0))
+      board.scrollIntoView({ block: 'start' })
+  })
+}
+function openReport() {
+  showReport.value = true
+  variation.value = null
+  nextTick(() => document.querySelector('.game-report')?.scrollIntoView({ block: 'start' }))
+}
+function changeSide(c) {
+  me.value = side.value = c
+  chosenGrade.value = ''
+  variation.value = null
+}
 const last = computed(() => g.value.plies[index.value - 1])
-const before = computed(() => (index.value > 1 ? g.value.plies[index.value - 2].fen : g.value.start))
+const before = computed(() =>
+  index.value > 1 ? g.value.plies[index.value - 2].fen : g.value.start,
+)
 const verdict = computed(() => decisions.value[index.value - 1])
 const myMoves = computed(() => g.value.plies.filter((p) => p.mover === me.value))
 const comparing = ref([])
@@ -64,7 +103,8 @@ const critical = computed(() =>
   g.value.plies
     .map((p, i) => ({ i, mover: p.mover, ...swing(pass.value[i], pass.value[i + 1], p.mover) }))
     .filter(
-      (c) => c.mover === me.value && (c.weight >= 80 || analysis.value.cards.some((v) => v.ply === c.i)),
+      (c) =>
+        c.mover === me.value && (c.weight >= 80 || analysis.value.cards.some((v) => v.ply === c.i)),
     )
     .sort((a, b) => b.weight - a.weight),
 )
@@ -109,10 +149,9 @@ async function check() {
 }
 onMounted(async () => {
   g.value = await api(path)
-  me.value = side.value = view(
-    g.value,
-    filters.player || settings.players[0]?.name || 'fabrikanten',
-  ).side
+  me.value = side.value = ['w', 'b'].includes(props.perspective)
+    ? props.perspective
+    : view(g.value, filters.player || settings.players[0]?.name || 'fabrikanten').side
   go(props.index)
   await check()
   if (!disposed) window.addEventListener('keydown', keys)
@@ -122,18 +161,23 @@ onUnmounted(() => {
   clearTimeout(timer)
   window.removeEventListener('keydown', keys)
 })
-function go(n) {
+function go(n, keepGrade = false) {
+  const fromReport = showReport.value && pass.value.length
   variation.value = null
+  if (!keepGrade) chosenGrade.value = ''
   index.value = Math.max(0, Math.min(n, g.value.plies.length))
+  showReport.value = !index.value
+  if (fromReport && index.value) showBoard()
   nextTick(() => {
     const el = moves.value?.querySelector('.selected')
     const tile = document.querySelector('.tiles [aria-current]')
     if (tile) tile.parentElement.scrollLeft = tile.offsetLeft - tile.parentElement.clientWidth / 2
-    if (el) moves.value.scrollTop = el.offsetTop - moves.value.offsetTop - moves.value.clientHeight / 2
+    if (el)
+      moves.value.scrollTop = el.offsetTop - moves.value.offsetTop - moves.value.clientHeight / 2
   })
 }
 function keys(e) {
-  if (e.target.matches('input,textarea,select')) return
+  if (duel.value || e.target.matches('input,textarea,select')) return
   if (variation.value && ['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) {
     e.preventDefault()
     if (e.key === 'Escape') variation.value = null
@@ -197,10 +241,23 @@ async function deepen() {
 function nextOwn() {
   go((myMoves.value.find((p) => p.ply > index.value) ?? myMoves.value[0]).ply)
 }
+function endDuel(ply) {
+  duel.value = false
+  go(ply)
+  if (!ply) openReport()
+}
 </script>
 <template>
-  <template v-if="g">
-    <div class="review">
+  <Duel
+    v-if="duel"
+    :game="g"
+    :moves="challenges"
+    :decisions="decisions"
+    :side="me"
+    @exit="endDuel"
+  />
+  <template v-else-if="g">
+    <div class="review" :class="{ 'with-report': showReport && pass.length }">
       <div class="play">
         <div class="row spread player" v-for="c in [side === 'w' ? 'b' : 'w']" :key="c">
           <strong
@@ -214,6 +271,8 @@ function nextOwn() {
           :last="variation ? frame.code : last?.uci"
           :arrow="arrow"
           :tone="variation?.tone ?? verdict?.tone"
+          :grade="!variation ? verdict?.grade : undefined"
+          :targets="frame?.tactic?.targets"
         />
         <div class="row spread player">
           <strong
@@ -237,7 +296,11 @@ function nextOwn() {
           <button @click="go(index + 1)" :disabled="index === g.plies.length" aria-label="Nästa">
             <ChevronRight />
           </button>
-          <button @click="go(g.plies.length)" :disabled="index === g.plies.length" aria-label="Sista">
+          <button
+            @click="go(g.plies.length)"
+            :disabled="index === g.plies.length"
+            aria-label="Sista"
+          >
             <ChevronLast />
           </button>
         </div>
@@ -257,20 +320,70 @@ function nextOwn() {
             <button
               v-for="p in myMoves"
               :key="p.ply"
-              :class="decisions[p.ply - 1]?.tone"
+              :class="decisions[p.ply - 1] ? 'g-' + decisions[p.ply - 1].grade : ''"
               :aria-current="index === p.ply ? 'step' : null"
-              :title="decisions[p.ply - 1]?.label"
-              :aria-label="'Drag ' + p.number + ' · ' + (decisions[p.ply - 1]?.label || 'Väntar')"
+              :title="grades[decisions[p.ply - 1]?.grade]?.[0]"
+              :aria-label="
+                'Drag ' + p.number + ' · ' + (grades[decisions[p.ply - 1]?.grade]?.[0] || 'Väntar')
+              "
               @click="go(p.ply)"
             >
               {{ p.number }}
+              <b aria-hidden="true">{{ grades[decisions[p.ply - 1]?.grade]?.[1] }}</b>
             </button>
           </div>
         </div>
       </div>
+      <section v-if="showReport && pass.length" class="panel stack game-report">
+        <div class="row spread">
+          <h2>Partirapport</h2>
+          <button
+            class="link"
+            v-if="index"
+            @click="
+              showReport = false;
+              showBoard()
+            "
+          >
+            <X /> Till draget
+          </button>
+        </div>
+        <a v-if="job" href="#/queue">Analyserar · {{ job.progress }} av {{ job.total }} steg</a>
+        <div class="report-players">
+          <button v-for="c in ['w', 'b']" :key="c" :aria-pressed="me === c" @click="changeSide(c)">
+            <i :class="['side', c]"></i><span>{{ c === 'w' ? g.white : g.black }}</span>
+          </button>
+        </div>
+        <GradeCard v-bind="summary" @pick="jumpToGrade" />
+        <button class="primary" v-if="myMoves.length" @click="nextOwn">
+          {{ index ? 'Nästa drag för ' + color(me).toLowerCase() : 'Visa mitt första drag' }}
+          <ArrowRight />
+        </button>
+        <button
+          class="duel-launch"
+          v-if="analysis.run?.state === 'done' && challenges.length"
+          @click="
+            duel = true;
+            showBoard()
+          "
+        >
+          <Swords /> Dragduellen · {{ Math.min(5, challenges.length) }} val
+        </button>
+      </section>
       <section class="panel stack">
+        <div v-if="!showReport && pass.length" class="row spread report-link">
+          <button class="link" @click="openReport"><ChartNoAxesColumn /> Alla betyg</button>
+          <button
+            v-if="matches.length > 1 && verdict?.grade === chosenGrade"
+            class="link"
+            @click="jumpToGrade(chosenGrade)"
+          >
+            {{ grades[chosenGrade][0] }} · {{ matches.findIndex((p) => p.ply === index) + 1 }} /
+            {{ matches.length }} <ArrowRight />
+          </button>
+        </div>
         <MoveInsight
-          v-if="verdict"
+          v-if="verdict && !showReport"
           :decision="verdict"
           :move="last"
           :fen="before"
@@ -281,13 +394,6 @@ function nextOwn() {
           @preview="preview"
           @deepen="deepen"
         />
-        <div v-else-if="pass.length && !index" class="intro-review">
-          <h2>Följ dina drag</h2>
-          <p>Välj ett drag för att jämföra det med motorns förslag. Alla värden anges i bönder.</p>
-          <button class="primary" v-if="myMoves.length" @click="nextOwn">
-            Visa mitt första drag <ArrowRight />
-          </button>
-        </div>
         <div class="row spread">
           <strong
             >{{ variation ? 'Partiet · ' : ''
@@ -311,7 +417,7 @@ function nextOwn() {
         </div>
         <div class="row" :class="{ recheck: pass.length && !job }">
           <label
-            >Min färg<select v-model="me" @change="side = me">
+            >Min färg<select v-model="me" @change="changeSide(me)">
               <option value="w">Vit</option>
               <option value="b">Svart</option>
             </select></label
@@ -333,7 +439,8 @@ function nextOwn() {
           </button>
         </div>
         <div v-if="job">
-          <progress :value="job.progress" :max="job.total"></progress><a href="#/queue">Visa i kön</a>
+          <progress :value="job.progress" :max="job.total"></progress
+          ><a href="#/queue">Visa i kön</a>
         </div>
         <div class="tabs">
           <button
@@ -356,11 +463,12 @@ function nextOwn() {
             <span>{{ p.number }}{{ p.mover === 'w' ? '.' : '…' }}</span> {{ p.san }}
             <i
               v-if="decisions[p.ply - 1]"
-              :class="['quality-dot', decisions[p.ply - 1].tone]"
-              :title="decisions[p.ply - 1].label"
+              :class="['grade-mark', 'g-' + decisions[p.ply - 1].grade]"
+              :title="grades[decisions[p.ply - 1].grade][0]"
               role="img"
-              :aria-label="decisions[p.ply - 1].label"
-            ></i>
+              :aria-label="grades[decisions[p.ply - 1].grade][0]"
+              >{{ grades[decisions[p.ply - 1].grade][1] }}</i
+            >
             <small v-if="p.clock != null">{{ Math.round(p.clock) }} s</small
             ><Bookmark v-if="g.notes.some((n) => n.ply === p.ply && n.bookmark)" />
           </button>
@@ -371,7 +479,9 @@ function nextOwn() {
           </p>
           <button v-for="c in critical" :key="c.i" @click="go(c.i + 1)">
             Drag {{ g.plies[c.i].number }} · {{ c.mate || c.cp + ' cp' }}
-            <span>{{ analysis.cards.some((a) => a.ply === c.i) ? 'Kontrollerat' : 'Preliminärt' }}</span>
+            <span>{{
+              analysis.cards.some((a) => a.ply === c.i) ? 'Kontrollerat' : 'Preliminärt'
+            }}</span>
           </button>
         </div>
         <div v-if="tab === 'Noteringar'" class="stack">
@@ -405,8 +515,8 @@ function nextOwn() {
         <details v-if="current" class="eval">
           <summary>Motordata · {{ score(current) }} i partiet</summary>
           <p>
-            Värdena anges i bönder. Plus gynnar vit. Första analysen jämför före och efter draget. En
-            djupkontroll jämför båda valen från samma läge med 500 000 noder per sökning.
+            Värdena anges i bönder. Plus gynnar vit. Första analysen jämför före och efter draget.
+            En djupkontroll jämför båda valen från samma läge med 500 000 noder per sökning.
           </p>
           <div class="row spread">
             <strong>{{ score(current) }}</strong><small v-if="current.depth"
@@ -436,7 +546,7 @@ function nextOwn() {
         :value="analysis.run?.id"
         @change="
           runId = $event.target.value;
-          load();
+          load()
         "
         v-if="analysis.runs?.length"
       >
