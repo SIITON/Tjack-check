@@ -13,7 +13,7 @@ export const grades = {
   book: [
     'Bokdrag',
     '▤',
-    'Känd följd från start i vår lokala öppningsguide, med högst 0,30 bonde i tapp.',
+    'Känt drag eller känd ställning i öppningsguiden, med högst 0,30 bonde i tapp.',
   ],
   other: ['Övrigt', '•', 'Exempelvis remi eller en osäker mattbedömning.'],
 }
@@ -21,9 +21,21 @@ export const errors = ['mistake', 'blunder']
 export const positive = ['brilliant', 'best', 'excellent', 'good', 'book']
 export const emptyCounts = () => Object.fromEntries(Object.keys(grades).map((k) => [k, 0]))
 
-export function reviewGame(start, plies, pass, pairs = {}) {
+export function reviewGame(start, plies, pass, pairs = {}, named = {}) {
   const book = openingGuide(start, plies)
-  return plies.map((move, i) => decision(move, i, pass, pairs[i], book[i]))
+  return plies.map((move, i) =>
+    decision(
+      move,
+      i,
+      pass,
+      pairs[i],
+      book[i] ||
+        (named[i] && {
+          name: named[i],
+          idea: 'Ställningen finns i öppningsguiden. Prova fortsättningen på brädet.',
+        }),
+    ),
+  )
 }
 
 export function report(plies, decisions, side) {

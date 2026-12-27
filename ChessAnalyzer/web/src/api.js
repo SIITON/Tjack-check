@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.js'
 import { reactive, ref } from 'vue'
 export const error = ref(''),
   notice = ref('')
@@ -36,24 +37,25 @@ export const labels = {
   ambiguous: 'Kontrollera dubblett',
   error: 'Fel',
 }
-export const color = (side) => (side === 'w' ? 'Vit' : 'Svart')
+export const color = (side) => t(side === 'w' ? 'Vit' : 'Svart')
 export const percent = (v) =>
-  v == null ? '–' : v.toLocaleString('sv-SE', { style: 'percent', maximumFractionDigits: 1 })
+  v == null ? '–' : v.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: 1 })
 export const date = (v) =>
-  v ? new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) : '–'
+  v ? new Date(v).toLocaleDateString(locale(), { timeZone: 'Europe/Stockholm' }) : '–'
 export const instant = (v) =>
   v
-    ? new Date(v).toLocaleString('sv-SE', {
+    ? new Date(v).toLocaleString(locale(), {
         timeZone: 'Europe/Stockholm',
         dateStyle: 'short',
         timeStyle: 'short',
       })
-    : 'Aldrig'
+    : t('Aldrig')
 export function score(s) {
-  if (s?.kind === 'terminal') return s.outcome === '1/2-1/2' ? 'Remi' : 'Matt · ' + s.outcome
-  if (s?.kind === 'mate') return (s.white > 0 ? 'Vit' : 'Svart') + ' matt i ' + Math.abs(s.white)
+  if (s?.kind === 'terminal')
+    return s.outcome === '1/2-1/2' ? t('Remi') : t('Matt') + ' · ' + s.outcome
+  if (s?.kind === 'mate') return t((s.white > 0 ? 'Vit' : 'Svart') + ' matt i ' + Math.abs(s.white))
   if (s?.kind === 'cp')
-    return (s.white / 100).toLocaleString('sv-SE', {
+    return (s.white / 100).toLocaleString(locale(), {
       minimumFractionDigits: 2,
       signDisplay: 'exceptZero',
     })
@@ -72,7 +74,9 @@ export async function api(path, body, method = body ? 'POST' : 'GET', keepalive 
     return data
   } catch (e) {
     error.value =
-      e instanceof TypeError ? 'Ingen kontakt. Kontrollera anslutningen och försök igen.' : e.message
+      e instanceof TypeError
+        ? 'Ingen kontakt. Kontrollera anslutningen och försök igen.'
+        : e.message
     throw e
   }
 }
@@ -89,7 +93,11 @@ const pending = new Map()
 export function edit(path, data, key = path) {
   const old = pending.get(key)
   clearTimeout(old?.timer)
-  pending.set(key, { path, data: { ...old?.data, ...data }, timer: setTimeout(() => flush(key), 500) })
+  pending.set(key, {
+    path,
+    data: { ...old?.data, ...data },
+    timer: setTimeout(() => flush(key), 500),
+  })
 }
 export async function flush(key) {
   const task = pending.get(key)

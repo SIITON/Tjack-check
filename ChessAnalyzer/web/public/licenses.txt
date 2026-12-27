@@ -1,4 +1,7 @@
-Efterdrag 1.0
+Efterdrag 1.2
+
+Opening names, ECO codes and move lists from lichess-org/chess-openings (CC0 1.0).
+https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074
 
 Stockfish 19 (GPLv3) — source, network, build script, AUTHORS and Copying.txt shipped in /usr/share/doc/stockfish in the image.
 

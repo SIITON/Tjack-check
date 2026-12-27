@@ -86,40 +86,43 @@ function select(line, k, title) {
       />
     </div>
     <section class="panel stack">
-      <div class="eyebrow">Övning {{ card.id }} · {{ color(card.side) }} vid draget</div>
+      <div class="eyebrow">
+        {{ $t('Övning') }} {{ card.id }} · {{ color(card.side) }} {{ $t('vid draget') }}
+      </div>
       <template v-if="!answer">
-        <h2>Vad spelar du här?</h2>
-        <p>Tryck på en pjäs och välj ruta, eller skriv draget i schacknotation.</p>
+        <h2>{{ $t('Vad spelar du här?') }}</h2>
+        <p>{{ $t('Tryck på en pjäs och välj ruta, eller skriv draget i schacknotation.') }}</p>
         <form class="row" @submit.prevent="submit(move.trim())">
           <label
-            >Ditt förslag<input
+            >{{ $t('Ditt förslag')
+            }}<input
               v-model="move"
               autocomplete="off"
-              placeholder="Nf3 eller g1f3"
+              :placeholder="$t('Nf3 eller g1f3')"
               required
               :disabled="waiting"
           /></label>
           <button class="primary" :disabled="waiting">
-            {{ waiting ? 'Kontrollerar…' : 'Prova drag' }}
+            {{ waiting ? $t('Kontrollerar…') : $t('Prova drag') }}
           </button>
         </form>
-        <button @click="submit(null, true)" :disabled="waiting">Visa svaret</button>
-        <small>Visat svar räknas separat. Övningen återkommer nästa dag.</small>
+        <button @click="submit(null, true)" :disabled="waiting">{{ $t('Visa svaret') }}</button>
+        <small>{{ $t('Visat svar räknas separat. Övningen återkommer nästa dag.') }}</small>
       </template>
       <template v-else>
         <h2>
           {{
             {
-              pass: 'Bra drag!',
-              fail: 'Prova en annan väg',
-              hint: 'Motorns svar',
-              verify: 'Behöver kontrolleras',
+              pass: $t('Bra drag!'),
+              fail: $t('Prova en annan väg'),
+              hint: $t('Motorns svar'),
+              verify: $t('Behöver kontrolleras'),
             }[answer.status]
           }}
         </h2>
         <p v-if="answer.played.kind === 'mate' && answer.played.raw < 0">
-          Efter {{ answer.played.san[0] }} kan motståndaren sätta matt i
-          {{ Math.abs(answer.played.raw) }} drag. Spela upp varianten för att se hur.
+          {{ $t('Efter') }} {{ answer.played.san[0] }} {{ $t('kan motståndaren sätta matt i') }}
+          {{ Math.abs(answer.played.raw) }} {{ $t('drag. Spela upp varianten för att se hur.') }}
         </p>
         <p
           v-else-if="
@@ -128,15 +131,16 @@ function select(line, k, title) {
             answer.best.raw > answer.played.raw
           "
         >
-          Motorns förslag ger {{ answer.best.raw - answer.played.raw }} cp bättre värde för
-          {{ color(card.side).toLowerCase() }} vid samma sökbudget.
+          {{ $t('Motorns förslag ger') }} {{ answer.best.raw - answer.played.raw }}
+          {{ $t('cp bättre värde för') }} {{ color(card.side).toLowerCase() }}
+          {{ $t('vid samma sökbudget.') }}
         </p>
         <p>
-          {{ answer.reason }} ·
+          {{ $t(answer.reason) }} ·
           {{
             answer.status === 'verify'
-              ? 'Skillnaden behöver en ny analys. Ditt intervall är oförändrat.'
-              : 'Välj ett drag i en variant för att spela upp den.'
+              ? $t('Skillnaden behöver en ny analys. Ditt intervall är oförändrat.')
+              : $t('Välj ett drag i en variant för att spela upp den.')
           }}
         </p>
         <div class="practice-routes">
@@ -146,34 +150,37 @@ function select(line, k, title) {
               @click="select(line, 0, title)"
               :aria-pressed="variation?.line === line"
             >
-              {{ title }} · {{ score(line) }} <ArrowRight />
+              {{ $t(title) }} · {{ score(line) }} <ArrowRight />
             </button>
           </template>
         </div>
         <details>
-          <summary>Visa schacknotation</summary>
+          <summary>{{ $t('Visa schacknotation') }}</summary>
           <Line
             v-for="[title, line] in rows"
             :key="title"
             :line="line"
-            :title="title + ' · ' + score(line)"
+            :title="$t(title) + ' · ' + score(line)"
             :active="variation?.line === line ? variation.k : 0"
             @select="(v, k) => select(v, k, title)"
           />
         </details>
         <a v-for="s in answer.sources" :key="s.game" :href="'#/game/' + s.game + '/' + s.ply"
-          >Tillbaka till parti #{{ s.game }}</a
+          >{{ $t('Tillbaka till parti #') }}{{ s.game }}</a
         >
         <button class="primary" @click="id ? locationHash() : load()">
-          Nästa övning <ArrowRight />
+          {{ $t('Nästa övning') }} <ArrowRight />
         </button>
       </template>
     </section>
   </div>
   <section v-else class="panel empty">
     <Layers />
-    <h2>Inga övningar väntar</h2>
-    <p>Analysera ett parti eller sätt ett bokmärke i en ställning du vill träna på.</p>
-    <a class="button primary" href="#/games">Välj parti</a>
+    <h2>{{ $t('Inga övningar väntar') }}</h2>
+    <p>{{ $t('Analysera ett parti eller sätt ett bokmärke i en ställning du vill träna på.') }}</p>
+    <a class="button primary" href="#/games">{{ $t('Välj parti') }}</a>
   </section>
+  <a class="button practice-more" href="#/openings"
+    >{{ $tr('Öva öppningar från mina partier', 'Train openings from my games') }} →</a
+  >
 </template>

@@ -1,5 +1,5 @@
-// A deliberately small, offline repertoire. Only complete prefixes from the normal start match.
-const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+// Guided lines with authored lessons supplement the full ECO position index.
+export const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 export const lines = [
   ['Kungens bonde', 'e4', 'Bonden tar plats i centrum och öppnar för löparen och damen.'],
   ['Öppet parti', 'e4 e5', 'Svart tar plats i centrum och öppnar en väg för löparen på f8.'],

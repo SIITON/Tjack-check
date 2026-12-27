@@ -61,7 +61,7 @@ function tap(s) {
 }
 </script>
 <template>
-  <div class="board" role="group" aria-label="Schackbräde">
+  <div class="board" role="group" :aria-label="$t('Schackbräde')">
     <component
       :is="interactive ? 'button' : 'div'"
       v-for="(s, i) in squares"
@@ -69,7 +69,11 @@ function tap(s) {
       class="square"
       :role="interactive ? undefined : 'img'"
       :aria-label="
-        s.name + ' ' + (s.p ? (s.p.color === 'w' ? 'vit ' : 'svart ') + names[s.p.type] : 'tom')
+        s.name +
+        ' ' +
+        (s.p
+          ? (s.p.color === 'w' ? $t('vit') + ' ' : $t('svart') + ' ') + $t(names[s.p.type])
+          : $t('tom'))
       "
       :class="{
         dark: s.dark,
@@ -104,7 +108,7 @@ function tap(s) {
       </g>
     </svg>
     <div class="promotion" v-if="choices.length">
-      Promovera till
+      {{ $t('Promovera till') }}
       <button
         v-for="m in choices"
         :key="m.promotion"
@@ -113,9 +117,9 @@ function tap(s) {
           choices = []
         "
       >
-        {{ names[m.promotion] }}
+        {{ $t(names[m.promotion]) }}
       </button>
-      <button @click="choices = []">Avbryt</button>
+      <button @click="choices = []">{{ $t('Avbryt') }}</button>
     </div>
   </div>
 </template>

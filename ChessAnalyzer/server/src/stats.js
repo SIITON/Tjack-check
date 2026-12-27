@@ -3,6 +3,7 @@ import { scores, comparisons } from './engine/analysis.js'
 import { errors, emptyCounts, reviewGame, report } from '../../shared/decisions.js'
 import { due } from './practice.js'
 import { now } from './db/store.js'
+import { identify } from '../../shared/catalog.js'
 
 export const lastRun =
   "(SELECT max(r.id) FROM runs r WHERE r.game=g.id AND r.rev=g.revision AND r.state='done')"
@@ -119,7 +120,13 @@ function readGrades(db, game) {
     game.id,
     game.revision,
   ).start
-  const grades = reviewGame(start, plies, pass, comparisons(db, game.run))
+  const grades = reviewGame(
+    start,
+    plies,
+    pass,
+    comparisons(db, game.run),
+    identify(start, plies).book,
+  )
   return { plies, pass, start, grades }
 }
 export function archive(db, q, limit, skip) {

@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import { language, t, tr } from './i18n.js'
 
 const piece = { p: 'bonde', r: 'torn', b: 'löpare', n: 'springare', q: 'dam', k: 'kung' }
 const definite = {
@@ -13,6 +14,21 @@ const owner = { w: 'Vit', b: 'Svart' }
 
 export function describe(move) {
   const who = owner[move.color]
+  if (language.value === 'en') {
+    if (move.isKingsideCastle()) return t(who) + ' castles kingside'
+    if (move.isQueensideCastle()) return t(who) + ' castles queenside'
+    return (
+      t(who) +
+      ' moves the ' +
+      t(piece[move.piece]) +
+      ' to ' +
+      move.to +
+      (move.captured
+        ? ', taking the ' + t(piece[move.captured]) + (move.isEnPassant() ? ' en passant' : '')
+        : '') +
+      (move.promotion ? ', promoting to a ' + t(piece[move.promotion]) : '')
+    )
+  }
   if (move.isKingsideCastle()) return who + ' gör kort rockad'
   if (move.isQueensideCastle()) return who + ' gör lång rockad'
   const action = move.captured
@@ -38,7 +54,9 @@ function tactic(b, m) {
   if (b.isCheckmate())
     return {
       title: 'Schackmatt',
-      text: 'Det går varken att fly, slå den hotande pjäsen eller blockera schacken.',
+      get text() {
+        return t('Det går varken att fly, slå den hotande pjäsen eller blockera schacken.')
+      },
     }
   if (b.isDraw()) return
   if (m.piece === 'n' || (m.piece === 'p' && !m.promotion)) {
@@ -55,32 +73,64 @@ function tactic(b, m) {
     if (targets.length >= 2)
       return {
         title: 'Gaffel',
-        text:
-          'Från ' +
-          m.to +
-          ' angriper ' +
-          definite[m.piece] +
-          ' både ' +
-          definite[targets[0].type] +
-          ' på ' +
-          targets[0].square +
-          ' och ' +
-          definite[targets[1].type] +
-          ' på ' +
-          targets[1].square +
-          '.',
+        get text() {
+          if (language.value === 'en')
+            return (
+              'From ' +
+              m.to +
+              ' the ' +
+              t(piece[m.piece]) +
+              ' attacks both the ' +
+              targets
+                .slice(0, 2)
+                .map((p) => t(piece[p.type]) + ' on ' + p.square)
+                .join(' and the ') +
+              '.'
+            )
+          return (
+            'Från ' +
+            m.to +
+            ' angriper ' +
+            definite[m.piece] +
+            ' både ' +
+            definite[targets[0].type] +
+            ' på ' +
+            targets[0].square +
+            ' och ' +
+            definite[targets[1].type] +
+            ' på ' +
+            targets[1].square +
+            '.'
+          )
+        },
         targets: targets.map((p) => p.square),
       }
   }
+  const next = owner[b.turn()]
   if (b.isCheck() && b.moves().length === 1)
     return {
       title: 'Tvingat svar',
-      text: owner[b.turn()] + ' har bara ett lagligt drag för att komma ur schacken.',
+      get text() {
+        return (
+          t(next) +
+          tr(
+            ' har bara ett lagligt drag för att komma ur schacken.',
+            ' has only one legal way out of check.',
+          )
+        )
+      },
     }
   if (m.captured && !b.moves({ verbose: true }).some((r) => r.to === m.to))
     return {
       title: 'Inget direkt återslag',
-      text: owner[b.turn()] + ' kan inte slå tillbaka på ' + m.to + ' i nästa drag.',
+      get text() {
+        return (
+          t(next) +
+          tr(' kan inte slå tillbaka på ', ' cannot recapture on ') +
+          m.to +
+          tr(' i nästa drag.', ' on the next move.')
+        )
+      },
     }
 }
 
@@ -100,7 +150,9 @@ export function frames(fen, codes) {
     steps.push({
       fen: b.fen(),
       code,
-      text: describe(m) + effect,
+      get text() {
+        return describe(m) + (effect ? ' · ' + t(effect.slice(3)) : '')
+      },
       icon: m.color + m.piece,
       name: piece[m.piece],
       from: m.from,

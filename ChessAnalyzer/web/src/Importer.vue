@@ -76,89 +76,102 @@ async function sync() {
         :class="{ chosen: key === tab }"
         @click="tab = key"
       >
-        <component :is="icon" />{{ label }}
+        <component :is="icon" />{{ $t(label) }}
       </button>
     </div>
     <template v-if="tab !== 'sync'">
       <div v-if="tab === 'paste' && !pgn && !busy" class="row">
-        <small>Fyll i ett provparti</small>
+        <small>{{ $t('Fyll i ett provparti') }}</small>
         <button v-for="(sample, title) in samples" :key="title" @click="pgn = sample">
-          {{ title }}
+          {{ $t(title) }}
         </button>
       </div>
       <label v-if="tab === 'paste'"
-        >PGN för avslutade partier<textarea
+        >{{ $t('PGN för avslutade partier')
+        }}<textarea
           v-model="pgn"
           :disabled="busy"
           rows="9"
           spellcheck="false"
-          placeholder='[White "Vit"]&#10;[Black "Svart"]&#10;[Result "0-1"]&#10;&#10;1. f3 e5 2. g4 Qh4# 0-1'
+          placeholder='[White "White"]&#10;[Black "Black"]&#10;[Result "0-1"]&#10;&#10;1. f3 e5 2. g4 Qh4# 0-1'
         ></textarea>
       </label>
-      <label v-else>Välj PGN-fil<input type="file" accept=".pgn,.txt" @change="file" /></label>
-      <small
-        >Standard­schack · Högst 4 MiB och 200 partier. Endast huvudvarianten spelas upp.</small
-      >
+      <label v-else
+        >{{ $t('Välj PGN-fil') }}<input type="file" accept=".pgn,.txt" @change="file"
+      /></label>
+      <small>{{
+        $t('Standard­schack · Högst 4 MiB och 200 partier. Endast huvudvarianten spelas upp.')
+      }}</small>
       <div v-if="preview" class="stack">
-        <h3>{{ preview.valid }} av {{ preview.total }} godkända</h3>
+        <h3>{{ preview.valid }} {{ $t('av') }} {{ preview.total }} {{ $t('godkända') }}</h3>
         <div class="scroll">
           <div class="line" v-for="(r, i) in preview.rows" :key="i">
-            {{ i + 1 }}. {{ r.reason || r.white + ' – ' + r.black }}
-            <span class="pill">{{ labels[r.status] }}</span><a v-if="r.id" :href="'#/game/' + r.id"
-              >Öppna →</a
+            {{ i + 1 }}. {{ $t(r.reason) || r.white + ' – ' + r.black }}
+            <span class="pill">{{ $t(labels[r.status]) }}</span><a
+              v-if="r.id"
+              :href="'#/game/' + r.id"
+              >{{ $t('Öppna →') }}</a
             >
           </div>
         </div>
       </div>
       <div>
-        <a class="button primary" href="#/games" v-if="confirmed">Visa partier</a>
+        <a class="button primary" href="#/games" v-if="confirmed">{{ $t('Visa partier') }}</a>
         <button
           v-else
           class="primary"
           :disabled="busy || !pgn || preview?.valid === 0"
           @click="submit(!!preview)"
         >
-          {{ preview ? 'Importera godkända' : 'Förhandsvisa' }}
+          {{ preview ? $t('Importera godkända') : $t('Förhandsvisa') }}
         </button>
       </div>
     </template>
     <form v-else @submit.prevent="sync" class="stack">
-      <h2>Offentlig spelhistorik</h2>
+      <h2>{{ $t('Offentlig spelhistorik') }}</h2>
       <p>
-        Hämtar bara avslutade partier. Nya partier kan dröja. Du kan alltid klistra in en PGN
-        direkt.
+        {{
+          $t(
+            'Hämtar bara avslutade partier. Nya partier kan dröja. Du kan alltid klistra in en PGN direkt.',
+          )
+        }}
       </p>
       <div class="row">
-        <label>Användarnamn<input list="players" v-model.trim="name" required /></label>
+        <label>{{ $t('Användarnamn') }}<input list="players" v-model.trim="name" required /></label>
         <datalist id="players">
           <option v-for="p in settings.players" :key="p.id">{{ p.name }}</option>
         </datalist>
         <label
           >Period<select v-model="mode">
-            <option value="recent">Tre senaste månaderna</option>
-            <option value="range">Eget intervall</option>
-            <option value="all">Hela historiken</option>
+            <option value="recent">{{ $t('Tre senaste månaderna') }}</option>
+            <option value="range">{{ $t('Eget intervall') }}</option>
+            <option value="all">{{ $t('Hela historiken') }}</option>
           </select></label
         >
       </div>
       <div v-if="mode === 'range'" class="row">
-        <label>Från<input type="month" v-model="from" required /></label
-        ><label>Till<input type="month" v-model="to" required /></label>
+        <label>{{ $t('Från') }}<input type="month" v-model="from" required /></label
+        ><label>{{ $t('Till') }}<input type="month" v-model="to" required /></label>
       </div>
       <label class="check"
-        ><input type="checkbox" v-model="rescan" /> Kontrollera äldre månader igen när cachetiden
-        gått ut</label
+        ><input type="checkbox" v-model="rescan" />
+        {{ $t('Kontrollera äldre månader igen när cachetiden gått ut') }}</label
       >
-      <div><button class="primary">Starta synkning</button></div>
+      <div>
+        <button class="primary">{{ $t('Starta synkning') }}</button>
+      </div>
       <div v-for="p in history?.players" :key="p.id">
-        {{ p.name }} · Senast synkad {{ instant(p.lastSync) }} · Nyaste parti
+        {{ p.name }} {{ $t('· Senast synkad') }} {{ instant(p.lastSync) }}
+        {{ $t('· Nyaste parti') }}
         {{ instant(p.newest) }}
       </div>
     </form>
-    <p class="muted">Efterdrag är ett fristående projekt utan koppling till Chess.com.</p>
+    <p class="muted">
+      {{ $t('Efterdrag är ett fristående projekt utan koppling till Chess.com.') }}
+    </p>
   </section>
   <details v-if="issues.length" class="panel">
-    <summary>Överhoppade partier</summary>
-    <p v-for="r in issues" :key="r.id">{{ r.source }} · {{ r.reason }}</p>
+    <summary>{{ $t('Överhoppade partier') }}</summary>
+    <p v-for="r in issues" :key="r.id">{{ r.source }} · {{ $t(r.reason) }}</p>
   </details>
 </template>

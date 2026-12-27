@@ -82,6 +82,25 @@ test(
       assert.equal(analysis.positions[3].kind, 'mate')
       assert.equal(analysis.positions[4].outcome, '0-1')
       assert.equal(analysis.comparisons[2].played.best, 'g2g4')
+      assert.equal(analysis.opening.name, "Barnes Opening: Fool's Mate")
+      await call('openings', null, 400)
+      const personal = await call('openings?player=fixturewhite')
+      assert.equal(personal.analysed, 1)
+      assert.equal(personal.drills[0].grade, 'blunder')
+      assert.equal(personal.drills[0].ply, 3)
+      assert.equal(personal.drills[0].fen, db.game(1).plies[1].fen)
+      assert.doesNotMatch(JSON.stringify(personal), /g2g4|d8h4|best|played|pv/)
+      assert.equal((await call('openings?player=FixtureWhite&side=b')).eligible, 0)
+      assert.equal((await call('openings?player=Other')).total, 0)
+      await call('openings/replies?player=FixtureWhite', null, 400)
+      const replies = await call('openings/replies?player=FixtureWhite&side=w')
+      assert.deepEqual(Object.values(replies), [
+        { code: 'f2f3', n: 1, total: 1 },
+        { code: 'g2g4', n: 1, total: 1 },
+      ])
+      assert.deepEqual(await call('openings/replies?player=FixtureWhite&side=b'), {})
+      assert.equal((await call('games/1/performance?run=' + analysis.run.id)).unavailable, true)
+      await call('games/1/performance?run=999', null, 409)
       const request = { run: analysis.run.id, ply: 1 }
       await call('games/1/analysis/compare', { ...request, ply: 4 }, 400)
       await call('games/1/analysis/compare', { ...request, run: 999 }, 409)

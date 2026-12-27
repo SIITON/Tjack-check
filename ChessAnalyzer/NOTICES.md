@@ -1,5 +1,9 @@
 # Engine and third-party material
 
+## Opening catalogue
+
+The [lichess-org/chess-openings tables at 48a8c0e](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074) are distributed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The build tool replays the five TSV files to produce local ECO codes, names, move lists and position keys. The trainer uses these static files offline. The short Swedish and English lessons are part of Efterdrag.
+
 ## Stockfish
 
 The official [Stockfish 19 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19) is built unmodified from [edb0d9db6731067ec50ce619ff372b463bc4dd5d](https://github.com/official-stockfish/Stockfish/tree/edb0d9db6731067ec50ce619ff372b463bc4dd5d). The engine is a separate native process speaking [UCI](https://official-stockfish.github.io/docs/stockfish-wiki/UCI-Protocol-and-Stockfish-Commands.html). See [upstream distribution terms](https://github.com/official-stockfish/Stockfish#terms-of-use) and [build instructions](https://official-stockfish.github.io/docs/stockfish-wiki/Compiling-from-source.html).
