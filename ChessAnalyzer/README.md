@@ -1,6 +1,6 @@
 # Efterdrag · ChessAnalyzer
 
-A Swedish, self-hosted archive for **finished standard chess games**. Vue renders the board. A native Stockfish 19 process on the server analyses saved games even after the browser closes. SQLite stores original PGNs, move histories, runs, reviews, notes and practice schedules.
+A self-hosted archive for **finished standard chess games** in Swedish and English. Choose **EN** or **SV** in the header to change languages. The browser remembers the choice. Player names, notes, original game tags and notation stay intact. Vue renders the board. A native Stockfish 19 process on the server analyses saved games even after the browser closes. SQLite stores original PGNs, move histories, runs, reviews, notes and practice schedules.
 
 [Verification and limitations](VERIFICATION.md) · [Engine and asset provenance](NOTICES.md) · [Synthetic PGN](tests/mate.pgn)
 
@@ -16,11 +16,32 @@ A Swedish, self-hosted archive for **finished standard chess games**. Vue render
 
 Efterdrag är ett fristående projekt utan koppling till Chess.com.
 
+## Openings and practice
+
+Open **Öppningar / Openings** on desktop or in the phone navigation. To practise with a synthetic game, import [mate.pgn](tests/mate.pgn), analyse it, enter **FixtureWhite** in **My games** and press **Show**. No account connection is needed.
+
+- **My games** defaults to the current player or fabrikanten. Select a friend under **Players** or type a PGN player name. Filter by colour and time control. The trainer checks the latest 150 matching games, using the newest completed run on each current revision, standard starts and moves 1–10 outside the endgame. Each opening shows how many analysed games had at least one inaccuracy, mistake or blunder. Positions rank by repeat misses, then severity. The example uses the worst miss, preferring a deep comparison at equal severity.
+- **Start training** opens the board before a miss. Tap a piece and destination or choose **Reveal answer**. Compare the original move and Stockfish's saved choice with the arrows and playback controls. A different try may also be good. This drill checks the exact saved choice and grades only the original game. The score counts first tries in this selection, including reveals as unsolved. For fresh engine evaluation of alternatives and scheduled practice, use **Practice** on confirmed cards.
+- **Play your past self** uses up to 150 matching games in the opposing colour, including unanalysed games. The archive plays the most frequent response from that position. Each game gets one vote, with the most recent occurrence breaking ties. For example, choose **As Black** against FixtureWhite, play the e-pawn two squares and watch White repeat the g-pawn move. A new position or the end of move 10 stops the replies. Undo or take over both sides.
+- **Guide** provides 39 short lessons with tips and 3,865 named lines, including openings and defences. Search by name, ECO code or sequence, for example `Najdorf`, `B90` or `e4 c5`. The **Advanced** filter selects longer lines of at least 14 half-moves. A named line can include a trap or mistake. A game report links to the matching reference sequence, which may reach the same position in a different order.
+- Pick White, Black or both. Follow highlighted squares and plain-language prompts, then try **Play from memory**. Hints show the next move. Completing a line records it in this browser. The language and completed lines are device preferences outside the server backup. Personal drills leave the existing XP and repetition schedule alone.
+- **Self-play** starts from the initial position or a board under study. Play both sides with legal moves, undo, flip and restart. Free play remains in the browser, without saving a game or sending a position to the engine.
+
+The opening catalogue ships with the app. To regenerate it, put the original `a.tsv` through `e.tsv` from the [pinned CC0 release](NOTICES.md#opening-catalogue) in `.local/eco`. Run `node build-openings.js` from `server`. This checks the file digests and replays every line. Keep `shared/eco.json` and `shared/eco-positions.json` together in row order. Only the name and move list catalogue loads in the browser when opening the trainer.
+
+## Estimated playing level
+
+In the game report select either player and expand **Playing level**. This optional comparison uses local rating tags. It has no official standing or external calibration. Small or narrow archives, different player pools, unequal positions and short games limit what it can tell you.
+
+1. Use a completed analysis with the normal start and known time control. For each colour, skip known opening positions and first-pass scores outside ±5 pawns. A position needs an exact centipawn score and a best move. Count the engine choice as zero cost. For other moves cap the loss at 200 centipawns and divide by 200. Track the fraction losing at least 80 centipawns. Allowing forced mate counts as a major error with maximum cost, without converting mate to centipawns. Skip other non-comparable scores.
+2. Compare with up to 150 recent other games of the same speed, import source, engine and node budget. Use current completed analyses, discard duplicate histories and explicitly unrated games, and require recorded ratings from 100 to 4000. Exclude the selected player's own results.
+3. Keep the closest example for each distinct player. The absolute differences in mean cost and major-error fraction must sum to at most 0.20. Both sides of the comparison need at least eight eligible moves. Show the median rating of the nearest 8–11 players rounded to 50, plus their middle-half range. If there are too few examples the report explains the gap. This heuristic can change as more games are analysed.
+
 ## Visual review
 
 Open an analysed game and choose **Visa mitt första drag**. Use **Nästa eget drag** to skip the opponent's turns or pick a numbered tile in **Mina drag**. The arrow shows the move just played. Flip the board without changing the player being evaluated. **Min färg** changes whose moves the strip follows.
 
-- Select **Ditt drag** and **Motorns val** to compare paths from the same board. When they agree, one path is enough. **Spela upp** follows a line with Swedish descriptions of the moves. Use the arrow buttons to step through it, jump to a highlighted capture, promotion or check, and press **Stäng variant** to return. The move list and evaluation graph remain anchored to the real game.
+- Select **Ditt drag** and **Motorns val** to compare paths from the same board. When they agree, one path is enough. **Spela upp** follows a line with descriptions in the selected language. Use the arrow buttons to step through it, jump to a highlighted capture, promotion or check, and press **Stäng variant** to return. The move list and evaluation graph remain anchored to the real game.
 - **Första analys** compares successive White-relative positions from the mover's perspective. **Fördjupa draget** queues two searches from the same position with the full move history, each at 500,000 nodes. The second search allows only the played move. **Djupkontroll** uses the saved pair, including pairs already computed during analysis. A comparison leaves the training schedule unchanged.
 - The symbol beside the piece shows the grade. Follow the arrow to see where it moved. Where available, **Visa på brädet** jumps to a fork, a forced reply, a capture without an immediate legal recapture or mate in the first four half-moves of the selected line. Fork highlights cover pawn or knight attacks on at least two kings, queens or rooks. Scores estimate the position. A change of one pawn need not mean a pawn was captured.
 - **Motordata** keeps the precise evaluation, depth, node count and notation available. For spoiler-free play start in **Träna**. Visual playback there unlocks only after an attempt or an explicit reveal.
@@ -40,7 +61,7 @@ Try **Importera → Klistra in PGN → Damoffret** for a queen sacrifice or **Ö
 | Inexakt ?! | Loss of 31–79 centipawns. |
 | Misstag ? | Loss of 80–199 centipawns. |
 | Blunder ?? | Loss of at least 200 centipawns or allowing a forced mate that the engine choice avoids. |
-| Bokdrag | Exact prefix of a line from the [39-line local guide](shared/openings.js), from the normal start. Requires a matching engine choice or at most 30 centipawns lost in a pawn evaluation. No transposition lookup. |
+| Bokdrag | A known prefix in the local guide or catalogue, or a named position reached by transposition from the standard start. Requires a matching engine choice or at most 30 centipawns lost in a pawn evaluation. |
 | Övrigt | Includes draws on the board, unavoidable mate and inconclusive evaluations. Excluded from the good-move ratio. Missing evaluations wait for analysis. |
 
 These are Efterdrag estimates. A complete deep comparison takes precedence and may change the grade. **Statistik → Dragprofil** uses the latest completed analysis per current game revision with the selected filters. Choose **fabrikanten** or a friend for that player's games on both sides. All-player totals use White. Tap a grade to open its most recent example. **Träningsfokus** selects the phase with the most mistakes and blunders, breaking ties by rate. Opening covers moves 1–10. Endgame takes priority when the combined non-pawn material excluding kings is at most 14 points (3 for each minor piece, 5 for rooks, 9 for queens).

@@ -27,9 +27,13 @@ export function createRun(db, game, preset, side, engine) {
     now(),
   ).lastInsertRowid
 }
-export function scores(db, run) {
+export function scores(db, run, end = 600) {
   return db
-    .all("SELECT ply,score,ms FROM positions WHERE run=? AND restriction='' ORDER BY ply", run)
+    .all(
+      "SELECT ply,score,ms FROM positions WHERE run=? AND restriction='' AND ply<=? ORDER BY ply",
+      run,
+      end,
+    )
     .map((p) => ({ ...JSON.parse(p.score), ms: p.ms }))
 }
 // A pair is usable only after both searches for the same decision have finished.
@@ -43,7 +47,10 @@ export function comparisons(db, run) {
     run,
   )
   return Object.fromEntries(
-    rows.map(({ ply, best, played }) => [ply, { best: JSON.parse(best), played: JSON.parse(played) }]),
+    rows.map(({ ply, best, played }) => [
+      ply,
+      { best: JSON.parse(best), played: JSON.parse(played) },
+    ]),
   )
 }
 export function candidates(game, pass, side) {
@@ -137,7 +144,8 @@ export async function searchStep(ctx, job) {
     }
     if (played) {
       const best = JSON.parse(
-        db.get("SELECT score FROM positions WHERE run=? AND ply=? AND restriction='deep'", run, k).score,
+        db.get("SELECT score FROM positions WHERE run=? AND ply=? AND restriction='deep'", run, k)
+          .score,
       )
       verify(
         db,
@@ -149,7 +157,8 @@ export async function searchStep(ctx, job) {
         g.notes.some((p) => p.ply === k && p.bookmark),
       )
     }
-    if (i + 1 === job.total) db.run("UPDATE runs SET state='done',finished=? WHERE id=?", now(), run)
+    if (i + 1 === job.total)
+      db.run("UPDATE runs SET state='done',finished=? WHERE id=?", now(), run)
     ctx.advance(job)
   })
 }

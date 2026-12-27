@@ -197,6 +197,21 @@ aside {
   flex-direction: column;
   z-index: 5;
 }
+.language-switch {
+  padding-inline: 12px;
+  color: var(--teal);
+}
+.practice-more {
+  margin-top: 16px;
+}
+.study-link {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 760px) {
+  aside {
+    overflow: auto;
+  }
+}
 .brand {
   font-size: 1.46rem;
   letter-spacing: -0.045em;
@@ -937,13 +952,13 @@ td:first-child {
   }
   nav {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr 1.3fr;
+    grid-template-columns: 1fr 1.2fr 0.9fr 1fr 0.65fr 1.27fr;
     gap: 1px;
   }
   nav a,
   nav .nav-settings {
     flex-direction: column;
-    font-size: 0.72rem;
+    font-size: clamp(0.58rem, 2.7vw, 0.74rem);
     gap: 4px;
     padding: 8px 3px;
     margin: 0;
@@ -974,6 +989,14 @@ td:first-child {
     flex-grow: 1;
     justify-content: end;
     gap: 8px;
+  }
+  header {
+    position: relative;
+  }
+  header:has(.profile) .language-switch {
+    position: absolute;
+    right: 0;
+    top: 4px;
   }
   .actions:has(.profile) {
     width: 100%;

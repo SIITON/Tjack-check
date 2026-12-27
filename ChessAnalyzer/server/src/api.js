@@ -12,6 +12,9 @@ import { portable, restore, validatePreferences } from './db/portable.js'
 import { position } from './imports/pgn.js'
 import { day } from '../../shared/calc.js'
 import { progress } from './progress.js'
+import { identify } from '../../shared/catalog.js'
+import { openingPractice, openingReplies } from './openings.js'
+import { performanceEstimate } from './performance.js'
 
 const hash = (s) => createHash('sha256').update(s).digest()
 const equal = (a, b) => timingSafeEqual(hash(a), hash(b))
@@ -163,6 +166,8 @@ export function api(worker, env = process.env, fetcher) {
   app.get('/api/events', (req, res) => res.json(standings(db, String(req.query.event || ''))))
   app.get('/api/stats', (req, res) => res.json(stats(db, req.query)))
   app.get('/api/practice/progress', (req, res) => res.json(progress(db)))
+  app.get('/api/openings', (req, res) => res.json(openingPractice(db, req.query)))
+  app.get('/api/openings/replies', (req, res) => res.json(openingReplies(db, req.query)))
   app.post('/api/batch', (req, res) => {
     const night = req.body.night
     requireThat(typeof night === 'boolean', 'Välj körsätt')
@@ -195,6 +200,9 @@ export function api(worker, env = process.env, fetcher) {
     next()
   })
   app.get('/api/games/:id', (req, res) => res.json(req.game))
+  app.get('/api/games/:id/performance', (req, res) =>
+    res.json(performanceEstimate(db, req.game, id(req.query.run))),
+  )
   app.get('/api/games/:id/pgn', (req, res) =>
     res
       .attachment('efterdrag-' + req.key + '.pgn')
@@ -214,7 +222,9 @@ export function api(worker, env = process.env, fetcher) {
         runs.find((r) => r.rev === req.game.rev)
     const cards =
       run?.state === 'done' ? db.all('SELECT card,ply,reason FROM sources WHERE run=?', run.id) : []
+    const game = run && run.rev !== req.game.rev ? db.game(req.key, run.rev) : req.game
     res.json({
+      ...identify(game.start, game.plies),
       run,
       runs,
       cards,

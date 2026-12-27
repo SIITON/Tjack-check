@@ -26,21 +26,21 @@ const turningPoint = computed(() =>
       </div>
       <div>
         <small
-          >{{ own ? 'Ditt drag' : 'Motståndarens drag' }} {{ move.number }} ·
-          {{ move.mover === 'w' ? 'Vit' : 'Svart' }}</small
+          >{{ own ? $t('Ditt drag') : $t('Motståndarens drag') }} {{ move.number }} ·
+          {{ move.mover === 'w' ? $t('Vit') : $t('Svart') }}</small
         >
-        <h2>{{ grades[decision.grade][0] }}</h2>
+        <h2>{{ $t(grades[decision.grade][0]) }}</h2>
       </div>
       <small class="confidence">{{
         decision.deep
-          ? 'Djupkontroll'
+          ? $t('Djupkontroll')
           : decision.played.kind === 'terminal'
-            ? 'Slutläge'
-            : 'Första analys'
+            ? $t('Slutläge')
+            : $t('Första analys')
       }}</small>
     </div>
     <p>
-      <strong>{{ decision.label }} · </strong>{{ decision.reason }}
+      <strong>{{ $t(decision.label) }} · </strong>{{ $t(decision.reason) }}
     </p>
     <div class="choices">
       <button
@@ -50,27 +50,27 @@ const turningPoint = computed(() =>
         :aria-pressed="active === option.name"
         @click="$emit('preview', option)"
       >
-        <span>{{ option.name }}</span>
+        <span>{{ $t(option.name) }}</span>
         <strong>
           <svg viewBox="0 0 40 40" aria-hidden="true">
             <use :href="sprite + '#' + option.steps[1].icon" />
           </svg>
-          <span class="piece-word">{{ option.steps[1].name }}</span>
+          <span class="piece-word">{{ $t(option.steps[1].name) }}</span>
           {{ option.steps[1].from }} <ArrowRight /> {{ option.steps[1].to }}
         </strong>
-        <span v-if="option.steps[1].promotion"
-          >Förvandling till {{ option.steps[1].promotion }}</span
+        <span v-if="$t(option.steps[1].promotion)"
+          >{{ $t('Förvandling till') }} {{ $t(option.steps[1].promotion) }}</span
         >
-        <small>{{ advantage(k ? decision.best : decision.played) }}</small>
+        <small>{{ $t(advantage(k ? decision.best : decision.played)) }}</small>
       </button>
     </div>
     <p class="reply" v-if="reply">
-      <b>Svar på {{ selected.name.toLowerCase() }}</b> {{ reply.text }}
+      <b>{{ $t('Svar på') }} {{ $t(selected.name).toLowerCase() }}</b> {{ reply.text }}
     </p>
     <button v-if="lesson > 0" class="turning-point" @click="$emit('preview', selected, lesson)">
       <Lightbulb />
       <span
-        ><small>{{ selected.steps[lesson].tactic.title }} · Visa på brädet</small
+        ><small>{{ $t(selected.steps[lesson].tactic.title) }} {{ $t('· Visa på brädet') }}</small
         >{{ selected.steps[lesson].tactic.text }}</span
       >
       <ArrowRight />
@@ -81,19 +81,19 @@ const turningPoint = computed(() =>
       @click="$emit('preview', selected, turningPoint)"
     >
       <span
-        ><small>Senare i varianten · steg {{ turningPoint }}</small
+        ><small>{{ $t('Senare i varianten · steg') }} {{ turningPoint }}</small
         >{{ selected.steps[turningPoint].text }}</span
       ><ArrowRight />
     </button>
     <div class="row spread">
-      <small>Välj ett drag för att se följden.</small>
+      <small>{{ $t('Välj ett drag för att se följden.') }}</small>
       <button
         v-if="allow && !decision.deep && decision.played.kind !== 'terminal'"
         class="link"
         :disabled="busy"
         @click="$emit('deepen')"
       >
-        <ScanSearch />{{ busy ? 'Kontrollerar…' : 'Fördjupa draget' }}
+        <ScanSearch />{{ busy ? $t('Kontrollerar…') : $t('Fördjupa draget') }}
       </button>
     </div>
   </div>

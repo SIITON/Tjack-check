@@ -1,5 +1,20 @@
 # Verification · ChessAnalyzer
 
+## Opening trainer, playing level and English · 27 December 2026
+
+All player and game data used here was synthetic. Tests used local disposable storage, mock player HTTP responses and an isolated browser. No private games, hosted Actions run, publication or NAS deployment were involved. The schema and portable backup format are unchanged.
+
+- In `server`, `node build-openings.js` verified the checksums of the five [CC0 tables](NOTICES.md#opening-catalogue) and replayed all 3,865 lines to 3,865 distinct position keys. The position index stays on the server. The separate opening page bundle was about 61 kB gzipped in the Linux build.
+- Windows Node 22.23.3, Stockfish 19 with `nn-1a298aa575a0.nnue`. In `server`, `node --no-experimental-fetch --test test/first.test.js` found `d8h4` (`Qh4#`) in the four-ply fixture. `node --test "test/*.test.js"` passed 24/24. From the app directory `./tests/smoke.ps1` passed against a disposable loopback process, including authentication, duplicate handling, backup and restore.
+- The trainer recognised Barnes Opening, Fool's Mate (A00). The first drill for FixtureWhite was the blunder on White's second move. After the attempt the saved deep search suggested moving the knight from b1 to c3. Against that player's recorded replies, playing Black's e-pawn to e5 brought back White's g4. Trying e6 after undoing stopped the replay because the fixture had no such position.
+- Ten generated games with controlled engine scores produced one repeated miss in ten visits. Eight comparable opponents produced a rounded level of 1,850 in the test. Removing one eligible opponent suppressed the estimate. The browser test separately injects a mock performance response to check the numeric layout and colour switch. This example does not measure a real player's rating or validate the heuristic against an external population.
+- In `web`, `node --test tests/guide.test.js` passed 3/3 including playback in both languages and the translated tips and grades. Ran `node node_modules/vite/bin/vite.js build` and `node tests/journey.js` with Chrome. All 50 views passed horizontal overflow and axe WCAG A/AA checks at 1440, 1280, 390 or 320 px. No page errors or outside browser requests. Covered personal drills, reveals and first attempts, replaying archive replies, free play, a Najdorf line as Black, both colours, hints, memory mode, progress, language persistence and switching during a lesson.
+- In `ChessAnalyzer`, `docker buildx build --platform linux/amd64 --provenance=false --sbom=false --tag chess-analyzer:latest --output "type=docker,dest=.local/chess-analyzer-v12.tar" .` produced 221,254,144 bytes. SHA-256 `06a3a45b80466a4f125d142446a9586dbff69c3803b9ae7bc8a67c7ab4b55121`.
+
+- In an isolated Docker 20.10.3 daemon with networking disabled, `docker load` accepted the same tar. `node /app/tests/container-probe.mjs initial` and the `restart` probe after a container restart both passed on Alpine Node 22.24.0 with Stockfish 19. These probes include the database, mate, named opening, personal blunder, recorded replies and missing-time-control fallback. All 24 server tests passed inside the loaded image. The disposable daemon was removed.
+
+Outstanding checks include physical touch devices, screen readers, speed on a large archive and the target NAS, and independent validation of the local playing-level estimate. The sample thresholds and distance measure are heuristics. The advanced filter measures line length. Opening names can also describe traps or inferior moves.
+
 ## Move grades and training · 27 December 2026
 
 All tests used synthetic games and disposable storage. No account sync, publication, deployment or hosted workflow run. The updated artifact is separate from the prior release.

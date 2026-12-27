@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { grades, report, reviewGame, errors } from '../../shared/decisions.js'
+import Performance from './Performance.vue'
 import GradeCard from './GradeCard.vue'
 import Duel from './Duel.vue'
 import { frames } from './guide.js'
@@ -41,7 +42,13 @@ const preset = ref('quick'),
   moves = ref()
 const fen = computed(() => (index.value ? g.value.plies[index.value - 1].fen : g.value.start))
 const decisions = computed(() =>
-  reviewGame(g.value.start, g.value.plies, pass.value, analysis.value.comparisons),
+  reviewGame(
+    g.value.start,
+    g.value.plies,
+    pass.value,
+    analysis.value.comparisons,
+    analysis.value.book,
+  ),
 )
 const summary = computed(() => report(g.value.plies, decisions.value, me.value))
 const showReport = ref(false),
@@ -280,26 +287,32 @@ function endDuel(ply) {
             <small>{{ side === 'w' ? g.whiteRating : g.blackRating }}</small></strong
           ><button
             class="icon"
-            title="Vänd brädet"
-            aria-label="Vänd brädet"
+            :title="$t('Vänd brädet')"
+            :aria-label="$t('Vänd brädet')"
             @click="side = side === 'w' ? 'b' : 'w'"
           >
             <ArrowLeftRight />
           </button>
         </div>
         <div class="navboard" v-if="!variation">
-          <button @click="go(0)" :disabled="!index" aria-label="Första"><ChevronFirst /></button>
-          <button @click="go(index - 1)" :disabled="!index" aria-label="Föregående">
+          <button @click="go(0)" :disabled="!index" :aria-label="$t('Första')">
+            <ChevronFirst />
+          </button>
+          <button @click="go(index - 1)" :disabled="!index" :aria-label="$t('Föregående')">
             <ChevronLeft />
           </button>
           <span>{{ index }} / {{ g.plies.length }}</span>
-          <button @click="go(index + 1)" :disabled="index === g.plies.length" aria-label="Nästa">
+          <button
+            @click="go(index + 1)"
+            :disabled="index === g.plies.length"
+            :aria-label="$t('Nästa')"
+          >
             <ChevronRight />
           </button>
           <button
             @click="go(g.plies.length)"
             :disabled="index === g.plies.length"
-            aria-label="Sista"
+            :aria-label="$t('Sista')"
           >
             <ChevronLast />
           </button>
@@ -313,8 +326,10 @@ function endDuel(ply) {
         />
         <div v-if="pass.length && myMoves.length && !variation" class="quality-strip">
           <div class="row spread">
-            <strong>Mina drag · {{ color(me) }}</strong>
-            <button class="link" @click="nextOwn">Nästa eget drag <ArrowRight /></button>
+            <strong>{{ $t('Mina drag ·') }} {{ color(me) }}</strong>
+            <button class="link" @click="nextOwn">
+              {{ $t('Nästa eget drag') }} <ArrowRight />
+            </button>
           </div>
           <div class="tiles">
             <button
@@ -322,9 +337,13 @@ function endDuel(ply) {
               :key="p.ply"
               :class="decisions[p.ply - 1] ? 'g-' + decisions[p.ply - 1].grade : ''"
               :aria-current="index === p.ply ? 'step' : null"
-              :title="grades[decisions[p.ply - 1]?.grade]?.[0]"
+              :title="$t(grades[decisions[p.ply - 1]?.grade]?.[0])"
               :aria-label="
-                'Drag ' + p.number + ' · ' + (grades[decisions[p.ply - 1]?.grade]?.[0] || 'Väntar')
+                $t('Drag') +
+                ' ' +
+                p.number +
+                ' · ' +
+                ($t(grades[decisions[p.ply - 1]?.grade]?.[0]) || $t('Väntar'))
               "
               @click="go(p.ply)"
             >
@@ -336,7 +355,7 @@ function endDuel(ply) {
       </div>
       <section v-if="showReport && pass.length" class="panel stack game-report">
         <div class="row spread">
-          <h2>Partirapport</h2>
+          <h2>{{ $t('Partirapport') }}</h2>
           <button
             class="link"
             v-if="index"
@@ -345,18 +364,36 @@ function endDuel(ply) {
               showBoard()
             "
           >
-            <X /> Till draget
+            <X /> {{ $t('Till draget') }}
           </button>
         </div>
-        <a v-if="job" href="#/queue">Analyserar · {{ job.progress }} av {{ job.total }} steg</a>
+        <a v-if="job" href="#/queue"
+          >{{ $t('Analyserar ·') }} {{ job.progress }} {{ $t('av') }} {{ job.total }}
+          {{ $t('steg') }}</a
+        >
         <div class="report-players">
           <button v-for="c in ['w', 'b']" :key="c" :aria-pressed="me === c" @click="changeSide(c)">
             <i :class="['side', c]"></i><span>{{ c === 'w' ? g.white : g.black }}</span>
           </button>
         </div>
+        <Performance
+          v-if="analysis.run?.state === 'done'"
+          :key="analysis.run.id"
+          :game="g"
+          :run="analysis.run.id"
+          :side="me"
+        />
+        <a v-if="analysis.opening" :href="'#/openings/' + analysis.opening.id" class="study-link">
+          {{ $tr('Studera varianten', 'Study this line') }} · {{ analysis.opening.eco }}
+          {{ analysis.opening.name }} →
+        </a>
         <GradeCard v-bind="summary" @pick="jumpToGrade" />
         <button class="primary" v-if="myMoves.length" @click="nextOwn">
-          {{ index ? 'Nästa drag för ' + color(me).toLowerCase() : 'Visa mitt första drag' }}
+          {{
+            index
+              ? $t('Nästa drag för') + ' ' + color(me).toLowerCase()
+              : $t('Visa mitt första drag')
+          }}
           <ArrowRight />
         </button>
         <button
@@ -367,18 +404,20 @@ function endDuel(ply) {
             showBoard()
           "
         >
-          <Swords /> Dragduellen · {{ Math.min(5, challenges.length) }} val
+          <Swords /> {{ $t('Dragduellen ·') }} {{ Math.min(5, challenges.length) }} {{ $t('val') }}
         </button>
       </section>
       <section class="panel stack">
         <div v-if="!showReport && pass.length" class="row spread report-link">
-          <button class="link" @click="openReport"><ChartNoAxesColumn /> Alla betyg</button>
+          <button class="link" @click="openReport">
+            <ChartNoAxesColumn /> {{ $t('Alla betyg') }}
+          </button>
           <button
             v-if="matches.length > 1 && verdict?.grade === chosenGrade"
             class="link"
             @click="jumpToGrade(chosenGrade)"
           >
-            {{ grades[chosenGrade][0] }} · {{ matches.findIndex((p) => p.ply === index) + 1 }} /
+            {{ $t(grades[chosenGrade][0]) }} · {{ matches.findIndex((p) => p.ply === index) + 1 }} /
             {{ matches.length }} <ArrowRight />
           </button>
         </div>
@@ -396,13 +435,13 @@ function endDuel(ply) {
         />
         <div class="row spread">
           <strong
-            >{{ variation ? 'Partiet · ' : ''
-            }}{{ index ? 'Efter ' + g.plies[index - 1].san : 'Startställning' }}
-            {{ played ? '· före ' + played.san : '· slut' }}</strong
+            >{{ variation ? $t('Partiet ·') + ' ' : ''
+            }}{{ index ? $t('Efter') + ' ' + g.plies[index - 1].san : $t('Startställning') }}
+            {{ played ? $t('· före') + ' ' + played.san : $t('· slut') }}</strong
           ><button
             :class="['icon', { chosen: note.bookmark }]"
             @click="mark"
-            aria-label="Bokmärke"
+            :aria-label="$t('Bokmärke')"
             :disabled="g.rev !== g.revision"
             :aria-pressed="!!note.bookmark"
           >
@@ -411,19 +450,23 @@ function endDuel(ply) {
         </div>
         <div class="row" v-if="critical.length || card">
           <button v-if="critical.length" @click="nextCritical">
-            Nästa kritiska läge <ArrowRight />
+            {{ $t('Nästa kritiska läge') }} <ArrowRight />
           </button>
-          <a v-if="card" class="button primary" :href="'#/practice/' + card.card">Försök igen</a>
+          <a v-if="card" class="button primary" :href="'#/practice/' + card.card">{{
+            $t('Försök igen')
+          }}</a>
         </div>
         <div class="row" :class="{ recheck: pass.length && !job }">
           <label
-            >Min färg<select v-model="me" @change="changeSide(me)">
-              <option value="w">Vit</option>
-              <option value="b">Svart</option>
+            >{{ $t('Min färg')
+            }}<select v-model="me" @change="changeSide(me)">
+              <option value="w">{{ $t('Vit') }}</option>
+              <option value="b">{{ $t('Svart') }}</option>
             </select></label
           >
           <label
-            >Sökdjup i noder<select v-model="preset">
+            >{{ $t('Sökdjup i noder')
+            }}<select v-model="preset">
               <option value="quick">50 000</option>
               <option value="deep">500 000</option>
             </select></label
@@ -434,13 +477,17 @@ function endDuel(ply) {
             :disabled="!!job || !settings.engine.ready || g.rev !== g.revision"
           >
             <Play />{{
-              job ? job.progress + ' / ' + job.total : pass.length ? 'Analysera igen' : 'Analysera'
+              job
+                ? job.progress + ' / ' + job.total
+                : pass.length
+                  ? $t('Analysera igen')
+                  : $t('Analysera')
             }}
           </button>
         </div>
         <div v-if="job">
           <progress :value="job.progress" :max="job.total"></progress
-          ><a href="#/queue">Visa i kön</a>
+          ><a href="#/queue">{{ $t('Visa i kön') }}</a>
         </div>
         <div class="tabs">
           <button
@@ -449,7 +496,7 @@ function endDuel(ply) {
             :class="{ chosen: tab === name }"
             @click="tab = name"
           >
-            {{ name }}
+            {{ name === 'Drag' ? $tr('Drag', 'Moves') : $t(name) }}
           </button>
         </div>
         <div v-if="tab === 'Drag'" class="moves" ref="moves">
@@ -464,9 +511,9 @@ function endDuel(ply) {
             <i
               v-if="decisions[p.ply - 1]"
               :class="['grade-mark', 'g-' + decisions[p.ply - 1].grade]"
-              :title="grades[decisions[p.ply - 1].grade][0]"
+              :title="$t(grades[decisions[p.ply - 1].grade][0])"
               role="img"
-              :aria-label="grades[decisions[p.ply - 1].grade][0]"
+              :aria-label="$t(grades[decisions[p.ply - 1].grade][0])"
               >{{ grades[decisions[p.ply - 1].grade][1] }}</i
             >
             <small v-if="p.clock != null">{{ Math.round(p.clock) }} s</small
@@ -475,18 +522,19 @@ function endDuel(ply) {
         </div>
         <div v-if="tab === 'Lägen'" class="stack scroll">
           <p v-if="!critical.length">
-            Inga stora svängningar hittades för {{ color(me).toLowerCase() }}.
+            {{ $t('Inga stora svängningar hittades för') }} {{ color(me).toLowerCase() }}.
           </p>
           <button v-for="c in critical" :key="c.i" @click="go(c.i + 1)">
-            Drag {{ g.plies[c.i].number }} · {{ c.mate || c.cp + ' cp' }}
+            {{ $t('Drag') }} {{ g.plies[c.i].number }} · {{ $t(c.mate) || c.cp + ' cp' }}
             <span>{{
-              analysis.cards.some((a) => a.ply === c.i) ? 'Kontrollerat' : 'Preliminärt'
+              analysis.cards.some((a) => a.ply === c.i) ? $t('Kontrollerat') : $t('Preliminärt')
             }}</span>
           </button>
         </div>
         <div v-if="tab === 'Noteringar'" class="stack">
           <label
-            >Anteckning<textarea
+            >{{ $t('Anteckning')
+            }}<textarea
               rows="3"
               v-model="note.note"
               @input="save"
@@ -495,9 +543,10 @@ function endDuel(ply) {
             ></textarea>
           </label>
           <label
-            >Taggar<input
+            >{{ $t('Taggar')
+            }}<input
               v-model="note.tags"
-              placeholder="Tidsnöd, Missad gaffel"
+              :placeholder="$t('Tidsnöd, Missad gaffel')"
               @input="save"
               maxlength="200"
               :disabled="g.rev !== g.revision"
@@ -513,19 +562,23 @@ function endDuel(ply) {
           </div>
         </div>
         <details v-if="current" class="eval">
-          <summary>Motordata · {{ score(current) }} i partiet</summary>
+          <summary>{{ $t('Motordata ·') }} {{ score(current) }} {{ $t('i partiet') }}</summary>
           <p>
-            Värdena anges i bönder. Plus gynnar vit. Första analysen jämför före och efter draget.
-            En djupkontroll jämför båda valen från samma läge med 500 000 noder per sökning.
+            {{
+              $t(
+                'Värdena anges i bönder. Plus gynnar vit. Första analysen jämför före och efter draget. En djupkontroll jämför båda valen från samma läge med 500 000 noder per sökning.',
+              )
+            }}
           </p>
           <div class="row spread">
             <strong>{{ score(current) }}</strong><small v-if="current.depth"
-              >Djup {{ current.depth }} · {{ current.nodes.toLocaleString('sv-SE') }} noder</small
+              >{{ $t('Djup') }} {{ current.depth }} ·
+              {{ current.nodes.toLocaleString($t('sv-SE')) }} {{ $t('noder') }}</small
             >
           </div>
           <Line
             :line="current"
-            title="Fortsättning från aktuell ställning"
+            :title="$t('Fortsättning från aktuell ställning')"
             :active="variation ? variantDepth : 0"
             @select="line"
           />
@@ -534,15 +587,15 @@ function endDuel(ply) {
     </div>
     <section class="panel stack" v-if="pass.length">
       <div class="row spread">
-        <h3>Utvärdering för vit</h3>
-        <small>Över mitten gynnar vit · Orange punkt visar matt</small>
+        <h3>{{ $t('Utvärdering för vit') }}</h3>
+        <small>{{ $t('Över mitten gynnar vit · Orange punkt visar matt') }}</small>
       </div>
       <EvalGraph :scores="pass" :index="index" :count="g.plies.length" @select="go" />
     </section>
     <div class="row spread section-title">
-      <a :href="'/api/' + path + '/pgn?rev=' + g.rev">Ladda ned PGN</a>
+      <a :href="'/api/' + path + '/pgn?rev=' + g.rev">{{ $t('Ladda ned PGN') }}</a>
       <select
-        aria-label="Analysversion"
+        :aria-label="$t('Analysversion')"
         :value="analysis.run?.id"
         @change="
           runId = $event.target.value;
@@ -552,11 +605,11 @@ function endDuel(ply) {
       >
         <option v-for="r in analysis.runs" :key="r.id" :value="r.id">
           #{{ r.id }} · v{{ r.rev }} · {{ r.config.engine }} · {{ r.config.budget }} ·
-          {{ color(r.config.side) }} {{ r.state === 'done' ? '' : '(delvis)' }}
+          {{ color(r.config.side) }} {{ r.state === 'done' ? '' : $t('(delvis)') }}
         </option>
       </select>
       <button v-if="analysis.run?.state === 'done' && g.rev === g.revision" @click="reviewed">
-        <Check />{{ g.reviewed ? 'Markera som ogranskat' : 'Markera som granskat' }}
+        <Check />{{ g.reviewed ? $t('Markera som ogranskat') : $t('Markera som granskat') }}
       </button>
     </div>
   </template>

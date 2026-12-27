@@ -52,8 +52,8 @@ function commit() {
   <div class="duel review" v-if="current">
     <div class="play">
       <div class="row spread player">
-        <strong><i :class="['side', side]"></i>{{ color(side) }} vid draget</strong>
-        <button class="link" @click="$emit('exit', 0)"><X /> Avsluta</button>
+        <strong><i :class="['side', side]"></i>{{ color(side) }} {{ $t('vid draget') }}</strong>
+        <button class="link" @click="$emit('exit', 0)"><X /> {{ $t('Avsluta') }}</button>
       </div>
       <Board
         :fen="option.steps[step].fen"
@@ -74,8 +74,11 @@ function commit() {
     </div>
     <section class="panel stack">
       <div class="row spread">
-        <strong class="row"><Swords /> Dragduellen</strong>
-        <small>Val {{ index + 1 }} av {{ round.length }} · {{ score }} rätt</small>
+        <strong class="row"><Swords /> {{ $t('Dragduellen') }}</strong>
+        <small
+          >{{ $t('Val') }} {{ index + 1 }} {{ $t('av') }} {{ round.length }} · {{ score }}
+          {{ $t('rätt') }}</small
+        >
       </div>
       <div class="duel-track">
         <i
@@ -85,15 +88,20 @@ function commit() {
         ></i>
       </div>
       <template v-if="result === undefined">
-        <h2>Vilket drag är starkast?</h2>
+        <h2>{{ $t('Vilket drag är starkast?') }}</h2>
         <p>
-          Jämför pilarna på brädet och lås ditt val. Ett drag spelades i partiet, det andra är
-          motorns förslag.
+          {{
+            $t(
+              'Jämför pilarna på brädet och lås ditt val. Ett drag spelades i partiet, det andra är motorns förslag.',
+            )
+          }}
         </p>
       </template>
       <template v-else>
-        <h2 role="status">{{ result ? 'Rätt val!' : 'Se hur motorn spelar' }}</h2>
-        <p><b>I partiet</b> · {{ current.decision.reason }}</p>
+        <h2 role="status">{{ result ? $t('Rätt val!') : $t('Se hur motorn spelar') }}</h2>
+        <p>
+          <b>{{ $t('I partiet') }}</b> · {{ $t(current.decision.reason) }}
+        </p>
       </template>
       <button
         v-for="(o, k) in current.options"
@@ -108,16 +116,16 @@ function commit() {
       >
         <b>{{ k ? 'B' : 'A' }}</b>
         <span
-          ><small v-if="result !== undefined">{{ o.name }}</small
+          ><small v-if="result !== undefined">{{ $t(o.name) }}</small
           >{{ o.steps[1].text }}</span
         >
         <Check v-if="choice === k" />
       </button>
       <button v-if="result === undefined" class="primary" @click="commit">
-        Välj {{ choice ? 'B' : 'A' }} <ArrowRight />
+        {{ $t('Välj') }} {{ choice ? 'B' : 'A' }} <ArrowRight />
       </button>
       <template v-else>
-        <p v-if="option.steps[2]">Svar · {{ option.steps[2].text }}</p>
+        <p v-if="option.steps[2]">{{ $t('Svar ·') }} {{ option.steps[2].text }}</p>
         <button
           class="primary"
           @click="
@@ -125,22 +133,24 @@ function commit() {
             reset()
           "
         >
-          {{ index === round.length - 1 ? 'Visa resultat' : 'Nästa val' }} <ArrowRight />
+          {{ index === round.length - 1 ? $t('Visa resultat') : $t('Nästa val') }} <ArrowRight />
         </button>
       </template>
-      <small>Fristående övning utan XP. Dina planerade repetitioner påverkas inte.</small>
+      <small>{{
+        $t('Fristående övning utan XP. Dina planerade repetitioner påverkas inte.')
+      }}</small>
     </section>
   </div>
   <section class="panel empty duel" v-else>
     <Trophy />
-    <h2>{{ score }} av {{ round.length }} rätt</h2>
-    <p>Öppna ett läge för att gå igenom båda fortsättningarna.</p>
+    <h2>{{ score }} {{ $t('av') }} {{ round.length }} {{ $t('rätt') }}</h2>
+    <p>{{ $t('Öppna ett läge för att gå igenom båda fortsättningarna.') }}</p>
     <button v-for="(item, k) in round" :key="item.move.ply" @click="$emit('exit', item.move.ply)">
-      <component :is="answers[k] ? Check : X" /> Drag {{ item.move.number }} ·
-      {{ answers[k] ? 'Rätt' : 'Repetera' }} <ArrowRight />
+      <component :is="answers[k] ? Check : X" /> {{ $t('Drag') }} {{ item.move.number }} ·
+      {{ answers[k] ? $t('Rätt') : $t('Repetera') }} <ArrowRight />
     </button>
     <div class="row">
-      <button @click="$emit('exit', 0)">Partirapport</button>
+      <button @click="$emit('exit', 0)">{{ $t('Partirapport') }}</button>
       <button
         class="primary"
         @click="
@@ -150,7 +160,7 @@ function commit() {
           reset()
         "
       >
-        Spela igen
+        {{ $t('Spela igen') }}
       </button>
     </div>
   </section>

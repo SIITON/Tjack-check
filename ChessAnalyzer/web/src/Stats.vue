@@ -3,6 +3,7 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api, filters, percent } from './api.js'
 import Standings from './Standings.vue'
 import Filters from './Filters.vue'
+import { segmentLabel } from './i18n.js'
 import GradeCard from './GradeCard.vue'
 import { Crosshair, ArrowRight } from '@lucide/vue'
 const tournament = ref(false)
@@ -45,8 +46,13 @@ function explore(r) {
 </script>
 <template>
   <div class="tabs">
-    <button :class="{ chosen: !tournament }" @click="tournament = false">Mina trender</button
-    ><button :class="{ chosen: tournament }" @click="tournament = true">Turneringstabell</button>
+    <button :class="{ chosen: !tournament }" @click="tournament = false">
+      {{ $t('Mina trender') }}</button><button
+      :class="{ chosen: tournament }"
+      @click="tournament = true"
+    >
+      {{ $t('Turneringstabell') }}
+    </button>
   </div>
   <Standings v-if="tournament" />
   <template v-else>
@@ -62,14 +68,14 @@ function explore(r) {
           ]"
           :key="k"
         >
-          <small>{{ k }}</small><b>{{ v }}</b>
+          <small>{{ $t(k) }}</small><b>{{ v }}</b>
         </div>
       </div>
       <div v-if="data.quality.covered" class="columns training-report">
         <section class="panel stack">
           <div class="row spread">
-            <h2>Dragprofil</h2>
-            <small>{{ filters.player || 'Vits perspektiv' }}</small>
+            <h2>{{ $t('Dragprofil') }}</h2>
+            <small>{{ filters.player || $t('Vits perspektiv') }}</small>
           </div>
           <GradeCard
             :counts="data.quality.counts"
@@ -80,80 +86,94 @@ function explore(r) {
           />
         </section>
         <section class="panel stack">
-          <div class="eyebrow"><Crosshair /> Träningsfokus</div>
+          <div class="eyebrow"><Crosshair /> {{ $t('Träningsfokus') }}</div>
           <h2>
             {{
               focus
-                ? 'Börja med ' +
-                  { Öppning: 'öppningen', Mittspel: 'mittspelet', Slutspel: 'slutspelet' }[
-                    focus.label
-                  ]
-                : 'Inga stora tapp i urvalet'
+                ? $t('Börja med') +
+                  ' ' +
+                  {
+                    Öppning: $t('öppningen'),
+                    Mittspel: $t('mittspelet'),
+                    Slutspel: $t('slutspelet'),
+                  }[focus.label]
+                : $t('Inga stora tapp i urvalet')
             }}
           </h2>
           <p v-if="focus">
-            Här finns flest misstag och blundrar i urvalet.
+            {{ $t('Här finns flest misstag och blundrar i urvalet.') }}
             {{
               {
-                Öppning: 'Kontrollera vilka pjäser som är oskyddade innan du flyttar en bonde.',
-                Mittspel: 'Titta efter motståndarens schackar, slag och hot före varje drag.',
-                Slutspel: 'Räkna hur snabbt kungarna kan nå en fribonde.',
+                Öppning: $t('Kontrollera vilka pjäser som är oskyddade innan du flyttar en bonde.'),
+                Mittspel: $t('Titta efter motståndarens schackar, slag och hot före varje drag.'),
+                Slutspel: $t('Räkna hur snabbt kungarna kan nå en fribonde.'),
               }[focus.label]
             }}
           </p>
           <div v-for="p in data.quality.phases" :key="p.label" class="phase">
             <div class="row spread">
-              <strong>{{ p.label }}</strong
-              ><small>{{
-                p.n ? p.errors + ' av ' + p.n + ' · ' + percent(p.errors / p.n) : 'Inga drag'
+              <strong>{{ $t(p.label) }}</strong><small>{{
+                p.n
+                  ? p.errors + ' ' + $t('av') + ' ' + p.n + ' · ' + percent(p.errors / p.n)
+                  : $t('Inga drag')
               }}</small>
             </div>
             <div class="bar">
               <i :style="{ width: (p.n ? (100 * p.errors) / p.n : 0) + '%' }"></i>
             </div>
           </div>
-          <small
-            >Misstag och blundrar per bedömt drag, utan övrigt. Öppning till och med drag 10.
-            Slutspel vid högst 14 pjäs­poäng totalt utan bönder och kungar. Små urval är
-            osäkra.</small
+          <small>{{
+            $t(
+              'Misstag och blundrar per bedömt drag, utan övrigt. Öppning till och med drag 10. Slutspel vid högst 14 pjäs­poäng totalt utan bönder och kungar. Små urval är osäkra.',
+            )
+          }}</small>
+          <a href="#/openings" class="button"
+            >{{ $tr('Öva på dina öppningar', 'Train your openings') }} →</a
           >
           <button v-if="focus" class="primary" @click="jump(focus.sample)">
-            Studera drag {{ focus.sample.number }} mot {{ focus.sample.opponent }} <ArrowRight />
+            {{ $t('Studera drag') }} {{ focus.sample.number }} {{ $t('mot') }}
+            {{ focus.sample.opponent }} <ArrowRight />
           </button>
         </section>
       </div>
       <section v-else class="panel stack">
-        <h2>Dragprofil</h2>
-        <p>Analysera ett parti i urvalet för att följa dragbetyg och hitta lägen att träna på.</p>
-        <a href="#/games">Välj parti →</a>
+        <h2>{{ $t('Dragprofil') }}</h2>
+        <p>
+          {{
+            $t(
+              'Analysera ett parti i urvalet för att följa dragbetyg och hitta lägen att träna på.',
+            )
+          }}
+        </p>
+        <a href="#/games">{{ $t('Välj parti →') }}</a>
       </section>
       <section class="panel stack">
         <div class="row spread">
-          <h2>Resultat</h2>
-          <select aria-label="Gruppera statistik" v-model="group">
-            <option v-for="(label, k) in options" :key="k" :value="k">{{ label }}</option>
+          <h2>{{ $t('Resultat') }}</h2>
+          <select :aria-label="$t('Gruppera statistik')" v-model="group">
+            <option v-for="(label, k) in options" :key="k" :value="k">{{ $t(label) }}</option>
           </select>
         </div>
         <p>
           {{
             filters.player
-              ? 'Ur ' + filters.player + 's perspektiv.'
-              : 'Vits perspektiv. Välj spelare för att följa en person.'
+              ? $t('Ur') + ' ' + filters.player + $t('s perspektiv.')
+              : $t('Vits perspektiv. Välj spelare för att följa en person.')
           }}
-          Remi ger en halv poäng. Små urval ger osäkra jämförelser.
+          {{ $t('Remi ger en halv poäng. Små urval ger osäkra jämförelser.') }}
         </p>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Resultat per grupp">
+        <div class="table-wrap" tabindex="0" role="region" :aria-label="$t('Resultat per grupp')">
           <table>
             <thead>
               <tr>
-                <th>{{ options[group] }}</th>
-                <th>Antal</th>
-                <th>V / R / F</th>
-                <th>Poäng</th>
-                <th>Analys</th>
-                <th>Snittförlust</th>
-                <th>Första tapp</th>
-                <th v-if="group === 'openings'">Nästa drag</th>
+                <th>{{ $t(options[group]) }}</th>
+                <th>{{ $t('Antal') }}</th>
+                <th>{{ $t('V / R / F') }}</th>
+                <th>{{ $t('Poäng') }}</th>
+                <th>{{ $t('Analys') }}</th>
+                <th>{{ $t('Snittförlust') }}</th>
+                <th>{{ $t('Första tapp') }}</th>
+                <th v-if="group === 'openings'">{{ $t('Nästa drag') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -164,7 +184,7 @@ function explore(r) {
                     v-if="['events', 'opponents'].includes(group)"
                     @click="explore(r)"
                   >
-                    {{ r.label }}</button><span v-else>{{ r.label }}</span>
+                    {{ r.label }}</button><span v-else>{{ segmentLabel(r.label) }}</span>
                 </td>
                 <td>{{ r.n }}</td>
                 <td>{{ r.wins }} / {{ r.draws }} / {{ r.losses }}</td>
@@ -174,7 +194,7 @@ function explore(r) {
                 </td>
                 <td>{{ r.covered }} / {{ r.n }}</td>
                 <td>{{ r.cp ?? '–' }} cp ({{ r.count }})</td>
-                <td>{{ r.first ? 'Drag ' + r.first : '–' }}</td>
+                <td>{{ r.first ? $t('Drag') + ' ' + r.first : '–' }}</td>
                 <td v-if="group === 'openings'">
                   {{ r.replies.map(([s, n]) => s + ' × ' + n).join(', ') || '–' }}
                 </td>
@@ -182,19 +202,20 @@ function explore(r) {
             </tbody>
           </table>
         </div>
-        <small
-          >Snittet använder drag med två exakta bondevärden (100 cp = 1 bonde). Första tapp är
-          mediandraget vid en större svängning i den första analysen.</small
-        >
+        <small>{{
+          $t(
+            'Snittet använder drag med två exakta bondevärden (100 cp = 1 bonde). Första tapp är mediandraget vid en större svängning i den första analysen.',
+          )
+        }}</small>
       </section>
       <div class="columns">
         <section class="panel stack">
-          <h3>Svängningar per drag</h3>
-          <div class="histogram" tabindex="0" role="region" aria-label="Antal per drag">
+          <h3>{{ $t('Svängningar per drag') }}</h3>
+          <div class="histogram" tabindex="0" role="region" :aria-label="$t('Antal per drag')">
             <div
               v-for="r in data.numbers"
               :key="r.label"
-              :title="'Drag ' + r.label + ' · ' + r.swings + ' / ' + r.n"
+              :title="$t('Drag') + ' ' + r.label + ' · ' + r.swings + ' / ' + r.n"
             >
               <b>{{ r.swings }}</b><i
                 :style="{ height: Math.max(3, (80 * r.swings) / r.n) + 'px' }"
@@ -202,26 +223,30 @@ function explore(r) {
               ><small>{{ r.label }}</small>
             </div>
           </div>
-          <small>Antal ovanför stapeln, dragnummer nedanför. Höjden visar andelen.</small>
+          <small>{{
+            $t('Antal ovanför stapeln, dragnummer nedanför. Höjden visar andelen.')
+          }}</small>
         </section>
         <section class="panel stack">
-          <h3>Klockan vid turens början</h3>
+          <h3>{{ $t('Klockan vid turens början') }}</h3>
           <div v-for="r in data.clocks" :key="r.label" class="row spread">
-            <span>{{ r.label }}</span><strong
+            <span>{{ $t(r.label) }}</span><strong
               >{{ r.swings }} / {{ r.n }} · {{ percent(r.swings / r.n) }}</strong
             >
           </div>
-          <small
-            >Uppskattning från samma spelares föregående klocka vid enkel tidskontroll. Övriga visas
-            som okänd tid.</small
-          >
+          <small>{{
+            $t(
+              'Uppskattning från samma spelares föregående klocka vid enkel tidskontroll. Övriga visas som okänd tid.',
+            )
+          }}</small>
         </section>
       </div>
       <section class="panel">
-        <h3>Träning · hela arkivet</h3>
+        <h3>{{ $t('Träning · hela arkivet') }}</h3>
         <p>
-          {{ data.practice.passed }} rätt på första försöket av {{ data.practice.first }} övningar ·
-          {{ data.practice.hints }} visade svar
+          {{ data.practice.passed }} {{ $t('rätt på första försöket av') }}
+          {{ data.practice.first }} {{ $t('övningar ·') }} {{ data.practice.hints }}
+          {{ $t('visade svar') }}
         </p>
       </section>
     </template>

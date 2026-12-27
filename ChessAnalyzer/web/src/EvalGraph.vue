@@ -10,7 +10,10 @@ function scrub(e) {
   const rect = e.currentTarget.getBoundingClientRect()
   emit(
     'select',
-    Math.max(0, Math.min(props.count, Math.round(((e.clientX - rect.left) * props.count) / rect.width))),
+    Math.max(
+      0,
+      Math.min(props.count, Math.round(((e.clientX - rect.left) * props.count) / rect.width)),
+    ),
   )
 }
 const x = (i) => (i * 1000) / props.count
@@ -27,14 +30,22 @@ const x = (i) => (i * 1000) / props.count
       <rect width="1000" height="50" fill="#f3efe3" />
       <rect y="50" width="1000" height="50" fill="#ced9df" />
       <path
-        :d="points.map((p, i) => (p ? (points[i - 1] ? 'L' : 'M') + x(i) + ' ' + p.y : '')).join(' ')"
+        :d="
+          points.map((p, i) => (p ? (points[i - 1] ? 'L' : 'M') + x(i) + ' ' + p.y : '')).join(' ')
+        "
         fill="none"
         stroke="#226059"
         stroke-width="3"
         vector-effect="non-scaling-stroke"
       />
       <template v-for="(s, i) in scores" :key="i">
-        <circle v-if="s?.kind === 'mate'" :cx="x(i)" :cy="s.white > 0 ? 7 : 93" r="6" fill="#b14e28" />
+        <circle
+          v-if="s?.kind === 'mate'"
+          :cx="x(i)"
+          :cy="s.white > 0 ? 7 : 93"
+          r="6"
+          fill="#b14e28"
+        />
       </template>
       <path
         :d="'M' + x(index) + ' 0v100'"
@@ -48,7 +59,7 @@ const x = (i) => (i * 1000) / props.count
       min="0"
       :max="count"
       :value="index"
-      aria-label="Välj halvdrag i grafen"
+      :aria-label="$t('Välj halvdrag i grafen')"
       @input="emit('select', +$event.target.value)"
     />
   </div>

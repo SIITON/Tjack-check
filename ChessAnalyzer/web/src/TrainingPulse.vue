@@ -21,53 +21,61 @@ watch(() => props.attempt, update)
         <span>{{ progress.level }}</span>
       </div>
       <div>
-        <small>Träningsnivå {{ progress.level }}</small>
+        <small>{{ $t('Träningsnivå') }} {{ progress.level }}</small>
         <strong>{{ progress.xp }} XP</strong>
-        <small>{{ 50 - (progress.xp % 50) }} till nästa nivå</small>
+        <small>{{ 50 - (progress.xp % 50) }} {{ $t('till nästa nivå') }}</small>
       </div>
     </div>
     <div class="habit">
       <strong
-        ><Flame />{{ progress.streak }} {{ progress.streak === 1 ? 'dag' : 'dagar' }} i rad</strong
+        ><Flame />{{ progress.streak }} {{ progress.streak === 1 ? $t('dag') : $t('dagar') }}
+        {{ $t('i rad') }}</strong
       >
-      <div class="week" aria-label="Senaste sju dagarna">
+      <div class="week" :aria-label="$t('Senaste sju dagarna')">
         <span
           v-for="d in progress.week"
           :key="d.date"
           :class="{ active: d.tried, today: d.date === progress.today }"
-          :aria-label="d.date + ' · ' + d.tried + ' försök'"
+          :aria-label="d.date + ' · ' + d.tried + ' ' + $t('försök')"
           role="img"
-          :title="d.date + ' · ' + d.tried + ' försök'"
+          :title="d.date + ' · ' + d.tried + ' ' + $t('försök')"
         >
           <Check v-if="d.tried" /><template v-else>{{
-            weekdays[new Date(d.date).getUTCDay()]
+            $t(weekdays[new Date(d.date).getUTCDay()])
           }}</template>
         </span>
       </div>
     </div>
     <div class="mission">
-      <strong><Target />{{ progress.daily.tried ? 'Dagsmålet klart' : 'Dagens mål' }}</strong>
+      <strong
+        ><Target />{{ progress.daily.tried ? $t('Dagsmålet klart') : $t('Dagens mål') }}</strong
+      >
       <small>{{
         progress.daily.tried
           ? progress.daily.solved +
-            ' rätt av ' +
+            ' ' +
+            $t('rätt av') +
+            ' ' +
             progress.daily.tried +
             ' · +' +
             progress.daily.xp +
             ' XP'
-          : 'Prova ett läge utan facit'
+          : $t('Prova ett läge utan facit')
       }}</small>
       <div class="gain" v-if="earned" role="status"><Sparkles />+{{ earned }} XP</div>
     </div>
     <a v-if="archive" class="button gold" href="#/practice"
-      >Träna{{ settings.duePositions ? ' · ' + settings.duePositions : '' }} <ArrowRight
+      >{{ $t('Träna') }}{{ settings.duePositions ? ' · ' + settings.duePositions : '' }}
+      <ArrowRight
     /></a>
     <details v-else class="pulse-rules">
-      <summary>Så fungerar XP</summary>
+      <summary>{{ $t('Så fungerar XP') }}</summary>
       <p>
-        Alla övningar i arkivet räknas tillsammans. Första försöket per läge och dag ger 10 XP för
-        rätt svar eller 2 XP för ett annat drag. Visat svar ger inga poäng för läget den dagen.
-        Osäkra svar räknas inte. Dagen byts vid midnatt i Stockholm. Varje nivå kräver 50 XP.
+        {{
+          $t(
+            'Alla övningar i arkivet räknas tillsammans. Första försöket per läge och dag ger 10 XP för rätt svar eller 2 XP för ett annat drag. Visat svar ger inga poäng för läget den dagen. Osäkra svar räknas inte. Dagen byts vid midnatt i Stockholm. Varje nivå kräver 50 XP.',
+          )
+        }}
       </p>
     </details>
   </section>

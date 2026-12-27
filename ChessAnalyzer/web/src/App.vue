@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watchEffect, defineAsyncComponent } from 'vue'
+import { language, switchLanguage, t } from './i18n.js'
 import {
   LibraryBig,
   ChartNoAxesCombined,
@@ -12,6 +13,8 @@ import {
   X,
   ChevronDown,
   Activity,
+  BookOpen,
+  Languages,
 } from '@lucide/vue'
 import { settings, refresh, error, notice, filters, flushAll } from './api.js'
 import Archive from './Archive.vue'
@@ -20,10 +23,12 @@ import Review from './Review.vue'
 import Practice from './Practice.vue'
 import Stats from './Stats.vue'
 import Manage from './Manage.vue'
+const Openings = defineAsyncComponent(() => import('./Openings.vue'))
 const routes = {
   games: ['Partier', LibraryBig],
   review: ['Att granska', Inbox],
   practice: ['Träna', Layers],
+  openings: ['Öppningar', BookOpen],
   stats: ['Statistik', ChartNoAxesCombined],
   players: ['Spelare', UsersRound],
   queue: ['Kö', ListChecks],
@@ -34,11 +39,14 @@ const routes = {
 const route = ref([])
 const page = computed(() => route.value[0])
 const version = ref(0)
+watchEffect(() => {
+  document.documentElement.lang = language.value
+  if (page.value) document.title = t(routes[page.value][0]) + ' · Efterdrag'
+})
 async function navigate() {
   const parts = location.hash.slice(2).split('/')
   if (!Object.hasOwn(routes, parts[0])) parts[0] = 'games'
   route.value = parts
-  document.title = routes[parts[0]][0] + ' · Efterdrag'
   window.scrollTo(0, 0)
   await flushAll()
   await refresh()
@@ -54,7 +62,7 @@ onMounted(() => {
 <template>
   <aside>
     <a class="brand" href="#/games"><img src="/mark.svg" alt="" />Efterdrag</a>
-    <nav aria-label="Huvudmeny">
+    <nav :aria-label="$t('Huvudmeny')">
       <template v-for="([label, icon], name) in routes" :key="name">
         <a
           v-if="icon"
@@ -65,7 +73,7 @@ onMounted(() => {
           ]"
           :aria-current="page === name ? 'page' : null"
         >
-          <component :is="icon" />{{ label
+          <component :is="icon" />{{ $t(label)
           }}<b v-if="name === 'practice' && settings.duePositions">{{ settings.duePositions }}</b
           ><b v-if="name === 'review' && settings.unreviewedGames">{{
             settings.unreviewedGames
@@ -78,9 +86,9 @@ onMounted(() => {
         settings.engine.ready
           ? settings.engine.id
           : settings.engine.problem
-            ? 'Motor frånkopplad'
-            : 'Startar motorn'
-      }}<small>Lokalt på din server</small>
+            ? $t('Motor frånkopplad')
+            : $t('Startar motorn')
+      }}<small>{{ $t('Lokalt på din server') }}</small>
     </div>
   </aside>
   <main v-if="page" :class="'page-' + page">
@@ -89,43 +97,51 @@ onMounted(() => {
         <div class="eyebrow">
           {{
             page === 'game'
-              ? 'Partigenomgång'
+              ? $t('Partigenomgång')
               : page === 'practice'
-                ? 'Försök igen'
-                : 'Efterdrag / Schack'
+                ? $t('Försök igen')
+                : $t('Efterdrag / Schack')
           }}
         </div>
-        <h1>{{ routes[page][0] }}</h1>
+        <h1>{{ $t(routes[page][0]) }}</h1>
       </div>
       <div class="row actions">
+        <button
+          class="language-switch"
+          @click="switchLanguage"
+          :aria-label="$tr('EN · Switch to English', 'SV · Byt till svenska')"
+          :title="$tr('Switch to English', 'Byt till svenska')"
+        >
+          <Languages />{{ $tr('EN', 'SV') }}
+        </button>
         <label class="profile" v-if="['games', 'stats'].includes(page)"
           ><UsersRound /><select
             v-model="filters.player"
-            aria-label="Spelarperspektiv"
+            :aria-label="$t('Spelarperspektiv')"
             @change="
               filters.side = '';
               version++
             "
           >
-            <option value="">Alla spelare</option>
+            <option value="">{{ $t('Alla spelare') }}</option>
             <option v-for="p in settings.players" :key="p.id">{{ p.name }}</option></select
           ><ChevronDown
         /></label>
         <a v-if="['games', 'review'].includes(page)" class="button primary" href="#/import"
-          ><Plus />Importera</a
+          ><Plus />{{ $t('Importera') }}</a
         >
-        <a v-if="page === 'import' || page === 'game'" class="button" href="#/games"
-          >Till arkivet</a
-        >
+        <a v-if="page === 'import' || page === 'game'" class="button" href="#/games">{{
+          $t('Till arkivet')
+        }}</a>
       </div>
     </header>
     <p v-if="settings.engine.problem" class="warn">
-      {{ settings.engine.problem }} Arkiv och uppspelning fungerar fortfarande.
+      {{ $t(settings.engine.problem) }} {{ $t('Arkiv och uppspelning fungerar fortfarande.') }}
     </p>
     <div v-if="error" class="toast warn" role="alert">
-      {{ error
+      {{ $t(error)
       }}<button
-        aria-label="Stäng meddelande"
+        :aria-label="$t('Stäng meddelande')"
         @click="
           error = '';
           flushAll()
@@ -134,7 +150,8 @@ onMounted(() => {
         <X />
       </button>
     </div>
-    <div v-else-if="notice" class="toast" role="status">{{ notice }}</div>
+    <div v-else-if="notice" class="toast" role="status">{{ $t(notice) }}</div>
+    <Openings v-if="page === 'openings'" :key="route.join('/')" :initial="route[1]" />
     <Archive
       v-if="page === 'games' || page === 'review'"
       :key="page + version"

@@ -68,42 +68,45 @@ const status = (g) =>
 <template>
   <template v-if="results">
     <div v-if="!inbox" class="row mobile-links">
-      <a href="#/review"><Inbox />Att granska · {{ settings.unreviewedGames }}</a
-      ><a href="#/players">Spelare <ArrowUpRight /></a>
+      <a href="#/review"><Inbox />{{ $t('Att granska ·') }} {{ settings.unreviewedGames }}</a
+      ><a href="#/players">{{ $t('Spelare') }} <ArrowUpRight /></a>
     </div>
     <template v-if="!inbox && !results.total && !Object.values(filters).some(Boolean)">
       <section class="welcome">
         <div>
-          <div class="eyebrow"><span class="dot"></span> Ditt första parti</div>
-          <h2>Hitta draget som<br />vände partiet.</h2>
+          <div class="eyebrow"><span class="dot"></span> {{ $t('Ditt första parti') }}</div>
+          <h2>{{ $t('Hitta draget som') }}<br />{{ $t('vände partiet.') }}</h2>
           <p>
-            Spela upp ett avslutat parti, hitta de avgörande lägena och prova ett nytt drag innan du
-            ser motorns förslag.
+            {{
+              $t(
+                'Spela upp ett avslutat parti, hitta de avgörande lägena och prova ett nytt drag innan du ser motorns förslag.',
+              )
+            }}
           </p>
-          <a class="button gold" href="#/import"><ClipboardPaste />Klistra in PGN</a>
+          <a class="button gold" href="#/import"><ClipboardPaste />{{ $t('Klistra in PGN') }}</a>
           <button class="subtle" @click="demo" :disabled="busy">
-            Spara och öppna provparti <ArrowRight />
+            {{ $t('Spara och öppna provparti') }} <ArrowRight />
           </button>
         </div>
         <div class="sample">
           <Board fen="rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2" last="g2g4" />
-          <div><span class="side b"></span>Svart vid draget <span>2. g4</span></div>
+          <div><span class="side b"></span>{{ $t('Svart vid draget') }} <span>2. g4</span></div>
         </div>
       </section>
       <div class="shortcuts">
         <a href="#/import/file"
           ><FolderOpen />
           <div>
-            <h3>Öppna fil</h3>
-            <span>Ett eller flera partier i PGN</span>
+            <h3>{{ $t('Öppna fil') }}</h3>
+            <span>{{ $t('Ett eller flera partier i PGN') }}</span>
           </div>
           <ChevronRight
         /></a>
         <a href="#/import/sync"
           ><CloudDownload />
           <div>
-            <h3>Hämta från Chess.com</h3>
-            <span>Välj spelare och månader</span>
+            <h3>{{ $t('Hämta från Chess.com') }}</h3>
+            <span>{{ $t('Välj spelare och månader') }}</span>
           </div>
           <ChevronRight
         /></a>
@@ -113,9 +116,9 @@ const status = (g) =>
       <TrainingPulse v-if="!inbox && !filters.player" :archive="true" />
       <Filters v-if="!inbox" />
       <div class="row spread section-title">
-        <h2>{{ results.total }} {{ results.total === 1 ? 'parti' : 'partier' }}</h2>
+        <h2>{{ results.total }} {{ results.total === 1 ? $t('parti') : $t('partier') }}</h2>
         <a href="#/import/sync" v-if="!inbox"
-          >Senaste synkning ·
+          >{{ $t('Senaste synkning ·') }}
           {{
             instant(
               settings.players.find((p) => p.name === (filters.player || 'fabrikanten'))?.lastSync,
@@ -125,15 +128,15 @@ const status = (g) =>
       </div>
       <section class="panel empty" v-if="!results.total">
         <Layers />
-        <h2>{{ inbox ? 'Du är i kapp' : 'Inga träffar' }}</h2>
+        <h2>{{ inbox ? $t('Du är i kapp') : $t('Inga träffar') }}</h2>
         <p>
           {{
             inbox
-              ? 'Färdiga analyser visas här tills du markerar dem som granskade.'
-              : 'Prova ett bredare filter.'
+              ? $t('Färdiga analyser visas här tills du markerar dem som granskade.')
+              : $t('Prova ett bredare filter.')
           }}
         </p>
-        <a href="#/games" v-if="inbox">Till alla partier</a>
+        <a href="#/games" v-if="inbox">{{ $t('Till alla partier') }}</a>
       </section>
       <section class="panel list" v-else>
         <a class="game-row" v-for="g in results.rows" :key="g.id" :href="'#/game/' + g.id">
@@ -144,24 +147,24 @@ const status = (g) =>
               <small>{{ g.blackRating }}</small></strong
             ><span
               >{{ date(g.ended) }} · {{ color(g.side) }} ·
-              {{ g.result === 'D' ? 'Remi' : g.result === 'W' ? 'Vinst' : 'Förlust' }}
-              {{ g.ambiguous ? '· Kontrollera dubblett' : '' }}</span
+              {{ g.result === 'D' ? $t('Remi') : g.result === 'W' ? $t('Vinst') : $t('Förlust') }}
+              {{ g.ambiguous ? $t('· Kontrollera dubblett') : '' }}</span
             >
           </div>
           <div>
             <strong>{{ g.opening || g.event || '–' }}</strong><span
-              ><Clock3 /> {{ g.speed || 'Okänt tempo' }} {{ g.control }}</span
+              ><Clock3 /> {{ g.speed || $t('Okänt tempo') }} {{ g.control }}</span
             >
           </div>
           <div class="game-state">
-            <b :class="['pill', { green: g.run }]">{{ status(g) }}</b>
+            <b :class="['pill', { green: g.run }]">{{ $t(status(g)) }}</b>
             <div class="grade-preview" v-if="g.grades">
               <template v-for="k in ['brilliant', 'best', 'book', 'mistake', 'blunder']" :key="k">
                 <b
                   v-if="g.grades[k]"
                   :class="'g-' + k"
-                  :title="grades[k][0]"
-                  :aria-label="grades[k][0] + ' ' + g.grades[k]"
+                  :title="$t(grades[k][0])"
+                  :aria-label="$t(grades[k][0]) + ' ' + g.grades[k]"
                   role="img"
                 >
                   {{ grades[k][1] }} {{ g.grades[k] }}
@@ -174,8 +177,9 @@ const status = (g) =>
       </section>
       <div class="spread row section-title">
         <small
-          >Resultat ur
-          {{ filters.player && !inbox ? filters.player + 's' : 'vits' }} perspektiv</small
+          >{{ $t('Resultat ur') }}
+          {{ filters.player && !inbox ? filters.player + $tr('s', '’s') : $t('vits') }}
+          {{ $t('perspektiv') }}</small
         >
         <div class="row" v-if="results.total > 30">
           <button
@@ -185,8 +189,7 @@ const status = (g) =>
               get()
             "
           >
-            Föregående</button
-          >{{ page
+            {{ $t('Föregående') }}</button>{{ page
           }}<button
             :disabled="page * 30 >= results.total"
             @click="
@@ -194,7 +197,7 @@ const status = (g) =>
               get()
             "
           >
-            Nästa
+            {{ $t('Nästa') }}
           </button>
         </div>
       </div>
