@@ -38,6 +38,32 @@ CREATE TABLE attempts(id INTEGER PRIMARY KEY,card INTEGER REFERENCES cards,run I
 CREATE TABLE checkpoints(path TEXT PRIMARY KEY,etag TEXT,modified TEXT,expires INTEGER,months TEXT,stamp TEXT,summary TEXT);
 CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 `,
+  `
+CREATE TABLE coach(id INTEGER PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE coachMoves(
+  coach INTEGER NOT NULL REFERENCES coach(id) ON DELETE CASCADE, ply INTEGER NOT NULL CHECK(ply>0),
+  stamp TEXT NOT NULL, day TEXT NOT NULL, phase TEXT NOT NULL CHECK(phase IN ('opening','middle','end')),
+  label TEXT NOT NULL, correct INTEGER NOT NULL CHECK(correct IN (0,1)),
+  xp INTEGER NOT NULL CHECK(xp BETWEEN 0 AND 3), PRIMARY KEY(coach,ply));
+CREATE INDEX coachDay ON coachMoves(day);
+CREATE TABLE dailyDrills(
+  day TEXT NOT NULL, player TEXT NOT NULL COLLATE NOCASE, slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 3),
+  key TEXT NOT NULL, run INTEGER NOT NULL REFERENCES runs, ply INTEGER NOT NULL CHECK(ply BETWEEN 1 AND 20),
+  misses INTEGER NOT NULL CHECK(misses>0), visits INTEGER NOT NULL CHECK(visits>=misses),
+  deep INTEGER NOT NULL CHECK(deep IN (0,1)),
+  PRIMARY KEY(day,player,slot), UNIQUE(day,player,key));
+CREATE TABLE openingTries(
+  day TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, run INTEGER NOT NULL REFERENCES runs,
+  ply INTEGER NOT NULL CHECK(ply BETWEEN 1 AND 20), move TEXT,
+  status TEXT NOT NULL CHECK(status IN ('pass','fail','hint')),
+  deep INTEGER NOT NULL CHECK(deep IN (0,1)), label TEXT NOT NULL, line INTEGER,
+  PRIMARY KEY(day,key));
+CREATE TABLE lessonTries(
+  day TEXT NOT NULL, moves TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('w','b','both')),
+  memory INTEGER NOT NULL CHECK(memory IN (0,1)), stamp TEXT NOT NULL, lesson TEXT NOT NULL,
+  label TEXT NOT NULL, xp INTEGER NOT NULL CHECK(xp IN (3,9,12)),
+  PRIMARY KEY(day,moves,role,memory));
+`,
 ]
 export const now = () => new Date().toISOString()
 export class Store {
@@ -49,7 +75,7 @@ export class Store {
     const version = this.get('PRAGMA user_version').user_version
     if (version > steps.length) throw Error('Databasen kräver en nyare version')
     for (let i = version; i < steps.length; i++) {
-      if (i) this.backup('before-v' + (i + 1))
+      if (version) this.backup('before-v' + (i + 1))
       this.tx(() => this.db.exec(steps[i] + '; PRAGMA user_version=' + (i + 1)))
     }
     if (dir) this.backup()

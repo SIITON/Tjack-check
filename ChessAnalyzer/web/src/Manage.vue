@@ -234,12 +234,12 @@ function update(k) {
       </details>
     </section>
     <section class="panel stack">
-      <h2>{{ $t('Om Efterdrag · 1.2') }}</h2>
+      <h2>{{ $t('Om Efterdrag · 1.3') }}</h2>
       <p>{{ $t('Efterdrag är ett fristående projekt utan koppling till Chess.com.') }}</p>
       <p>
         {{
           $t(
-            'Endast för avslutade partier. Stockfish ger lokala uppskattningar. En positiv siffra betyder fördel för vit, även när du vänder brädet.',
+            'Stockfish ger lokala uppskattningar. En positiv siffra betyder fördel för vit, även när du vänder brädet.',
           )
         }}
       </p>

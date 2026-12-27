@@ -18,8 +18,10 @@ export class Worker {
     this.handlers = { analysis: searchStep }
     this.available = false
     this.running = false
+    this.coachQueue = []
   }
   async boot() {
+    this.available = false
     try {
       this.engine.build = createHash('sha256').update(readFileSync(this.engine.path)).digest('hex')
       await this.engine.start()
@@ -160,6 +162,51 @@ export class Worker {
       job.id,
     )
   }
+  // Interactive positions are transient. Only the server-owned training game
+  // survives a restart. No coach work goes into archive runs or the export queue.
+  checkCoach() {
+    requireThat(!this.stopping && this.available, this.problem || 'Motorn är inte tillgänglig', 503)
+    requireThat(!this.blocked, 'Motorn är upptagen', 409)
+    requireThat(
+      !this.db.setting('preferences', {}).paused,
+      'Kön är pausad. Återuppta kön för att träna.',
+      409,
+    )
+  }
+  async coach(game, elo = null) {
+    this.checkCoach()
+    requireThat(this.coachQueue.length < 4, 'Motorn är upptagen', 429)
+    return new Promise((resolve, reject) => {
+      this.coachQueue.push({ game, elo, resolve, reject })
+      if (!this.running) this.coaching = this.#serveCoach()
+    })
+  }
+  async #serveCoach() {
+    this.running = 'coach'
+    this.last = null
+    try {
+      while (this.coachQueue.length) {
+        const request = this.coachQueue.shift()
+        try {
+          this.checkCoach()
+          const result = await this.engine.coach(request.game, request.elo)
+          requireThat(!this.stopping, 'Avbruten', 503)
+          request.resolve(result)
+        } catch (e) {
+          request.reject(
+            e.status
+              ? e
+              : Object.assign(Error('Tränaren kunde inte bedöma ställningen. Försök igen.'), {
+                  status: 503,
+                }),
+          )
+          if (!e.status && !this.stopping && this.available && !this.engine.child) await this.boot()
+        }
+      }
+    } finally {
+      this.running = false
+    }
+  }
   async step() {
     if (this.running || this.stopping || this.blocked) return
     const job = this.claim()
@@ -203,6 +250,7 @@ export class Worker {
       clearInterval(beat)
       this.db.run("UPDATE jobs SET state='queued',lease=NULL WHERE id=? AND state='running'", job.id)
       this.running = false
+      if (this.coachQueue.length) this.coaching = this.#serveCoach()
     }
     return true
   }
@@ -217,8 +265,11 @@ export class Worker {
   }
   async stop() {
     this.stopping = true
+    for (const request of this.coachQueue.splice(0))
+      request.reject(Object.assign(Error('Avbruten'), { status: 503 }))
     this.abort?.abort()
     await this.engine.close()
+    await this.coaching
     await this.loop
     await this.engine.close()
   }

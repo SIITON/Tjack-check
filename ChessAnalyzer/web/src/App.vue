@@ -14,6 +14,8 @@ import {
   ChevronDown,
   Activity,
   BookOpen,
+  Swords,
+  Ellipsis,
   Languages,
 } from '@lucide/vue'
 import { settings, refresh, error, notice, filters, flushAll } from './api.js'
@@ -24,11 +26,14 @@ import Practice from './Practice.vue'
 import Stats from './Stats.vue'
 import Manage from './Manage.vue'
 const Openings = defineAsyncComponent(() => import('./Openings.vue'))
+const Coach = defineAsyncComponent(() => import('./Coach.vue'))
+const more=ref()
 const routes = {
   games: ['Partier', LibraryBig],
   review: ['Att granska', Inbox],
   practice: ['Träna', Layers],
   openings: ['Öppningar', BookOpen],
+  coach: ['Coach', Swords],
   stats: ['Statistik', ChartNoAxesCombined],
   players: ['Spelare', UsersRound],
   queue: ['Kö', ListChecks],
@@ -44,6 +49,7 @@ watchEffect(() => {
   if (page.value) document.title = t(routes[page.value][0]) + ' · Efterdrag'
 })
 async function navigate() {
+  more.value?.close()
   const parts = location.hash.slice(2).split('/')
   if (!Object.hasOwn(routes, parts[0])) parts[0] = 'games'
   route.value = parts
@@ -80,7 +86,18 @@ onMounted(() => {
           }}</b>
         </a></template
       >
+      <button class="nav-more" :class="{active:['queue','players','settings','review'].includes(page)}" @click="more.showModal()">
+        <Ellipsis/>{{ $tr('Mer','More') }}
+      </button>
     </nav>
+    <dialog ref="more" class="more-menu" :aria-label="$tr('Fler sidor','More pages')" @click.self="more.close()">
+      <div>
+        <div class="row spread"><h2>{{ $tr('Mer','More') }}</h2><button class="icon" :aria-label="$tr('Stäng','Close')" @click="more.close()"><X/></button></div>
+        <a v-for="name in ['review','players','queue','settings','import']" :key="name" :href="'#/'+name" @click="more.close()">
+          <component :is="routes[name][1]||Plus"/>{{ $t(routes[name][0]) }}
+        </a>
+      </div>
+    </dialog>
     <div class="engine">
       <Activity />{{
         settings.engine.ready
@@ -151,6 +168,7 @@ onMounted(() => {
       </button>
     </div>
     <div v-else-if="notice" class="toast" role="status">{{ $t(notice) }}</div>
+    <Coach v-if="page === 'coach'" :key="route.join('/')" :route="route" />
     <Openings v-if="page === 'openings'" :key="route.join('/')" :initial="route[1]" />
     <Archive
       v-if="page === 'games' || page === 'review'"
