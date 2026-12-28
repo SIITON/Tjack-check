@@ -3,7 +3,10 @@ import { splitPGN, replay, play, digest } from '../imports/pgn.js'
 import { username } from '../imports/sync.js'
 import { requireThat } from '../queue/worker.js'
 import { Chess } from 'chess.js'
+import { validateTraining } from '../training.js'
+import { validateCoach } from '../coach-state.js'
 
+const trainingTables = ['coach', 'coachMoves', 'dailyDrills', 'openingTries', 'lessonTries']
 const tables = [
   'players',
   'games',
@@ -19,6 +22,7 @@ const tables = [
   'attempts',
   'settings',
   'jobs',
+  ...trainingTables,
 ]
 export function portable(db) {
   const data = {}
@@ -31,7 +35,7 @@ export function portable(db) {
       lease: null,
       state: ['running', 'queued'].includes(j.state) ? 'paused' : j.state,
     }))
-  return { format: 'efterdrag', version: 1, created: now(), data }
+  return { format: 'efterdrag', version: 2, created: now(), data }
 }
 function replace(db, data) {
   db.tx(() => {
@@ -43,7 +47,8 @@ function replace(db, data) {
         'INSERT INTO ' + table + ' VALUES(' + cols.map(() => '?').join(',') + ')',
       )
       for (const row of data[table]) {
-        if (Object.keys(row).length !== cols.length) throw Error()
+        if (Object.keys(row).length !== cols.length || !cols.every((c) => Object.hasOwn(row, c)))
+          throw Error()
         sql.run(...cols.map((c) => row[c]))
       }
     }
@@ -137,6 +142,8 @@ function validate(db, data) {
     validateLine(s.played, s.run, s.ply)
   }
   for (const a of data.attempts) if (!a.hint) validateLine(a.answer, a.run, a.ply)
+  for (const row of data.coach) validateCoach(row)
+  validateTraining(db, data)
   for (const j of data.jobs) {
     const p = JSON.parse(j.payload)
     const run = db.get('SELECT * FROM runs WHERE id=?', j.run)
@@ -162,18 +169,31 @@ export function restore(worker, backup, confirm) {
     'Vänta på pågående arbete eller pausa kön',
     409,
   )
-  requireThat(backup?.format === 'efterdrag' && backup.version === 1, 'Okänt format')
+  requireThat(backup?.format === 'efterdrag' && [1, 2].includes(backup.version), 'Okänt format')
   worker.blocked = true
   const staging = new Store()
+  const data = { ...backup.data }
   try {
     try {
-      replace(staging, backup.data)
-      validate(staging, backup.data)
+      // Older exports cannot supply any of the new tables under a legacy version.
+      if (backup.version === 1) {
+        for (const name of trainingTables) {
+          if (Object.hasOwn(data, name)) throw Error()
+          data[name] = []
+        }
+      }
+      if (
+        Object.keys(data).length !== tables.length ||
+        !tables.every((k) => Array.isArray(data[k]))
+      )
+        throw Error()
+      replace(staging, data)
+      validate(staging, data)
     } catch {
       requireThat(false, 'Säkerhetskopian är ogiltig')
     }
     worker.db.backup('before-restore')
-    replace(worker.db, backup.data)
+    replace(worker.db, data)
   } finally {
     staging.close()
     worker.blocked = false

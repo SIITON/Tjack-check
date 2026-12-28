@@ -15,6 +15,8 @@ import { progress } from './progress.js'
 import { identify } from '../../shared/catalog.js'
 import { openingPractice, openingReplies } from './openings.js'
 import { performanceEstimate } from './performance.js'
+import { installCoach } from './coach.js'
+import { installTraining } from './training.js'
 
 const hash = (s) => createHash('sha256').update(s).digest()
 const equal = (a, b) => timingSafeEqual(hash(a), hash(b))
@@ -166,6 +168,8 @@ export function api(worker, env = process.env, fetcher) {
   app.get('/api/events', (req, res) => res.json(standings(db, String(req.query.event || ''))))
   app.get('/api/stats', (req, res) => res.json(stats(db, req.query)))
   app.get('/api/practice/progress', (req, res) => res.json(progress(db)))
+  installCoach(app, worker, safe)
+  installTraining(app, worker)
   app.get('/api/openings', (req, res) => res.json(openingPractice(db, req.query)))
   app.get('/api/openings/replies', (req, res) => res.json(openingReplies(db, req.query)))
   app.post('/api/batch', (req, res) => {

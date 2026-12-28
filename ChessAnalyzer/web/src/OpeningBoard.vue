@@ -10,6 +10,11 @@ import {
   Undo2,
   Swords,
   Trophy,
+  Bot,
+  BookOpen,
+  Brain,
+  CalendarCheck2,
+  Zap,
 } from '@lucide/vue'
 import { start } from '../../shared/openings.js'
 import { positionKey } from '../../shared/repertoire.js'
@@ -21,17 +26,36 @@ import Board from './Board.vue'
 import MoveInsight from './MoveInsight.vue'
 import Playback from './Playback.vue'
 
-const props = defineProps(['lesson', 'item', 'free', 'next', 'spar'])
-const emit = defineEmits(['exit', 'complete', 'next', 'explore', 'answer'])
+const props = defineProps([
+  'lesson',
+  'item',
+  'free',
+  'next',
+  'spar',
+  'player',
+  'memory',
+  'day',
+  'daily',
+  'step',
+])
+const emit = defineEmits(['exit', 'complete', 'next', 'explore', 'answer', 'reward'])
 const side = ref(props.spar?.as || props.item?.side || props.free?.split(' ')[1] || 'w')
 const role = ref('w'),
-  guided = ref(true),
+  guided = ref(!props.memory),
   hint = ref(false),
   index = ref(0),
   miss = ref(false)
 const solved = ref(0),
   attempts = ref(0),
   helped = ref(false)
+const award = ref()
+const moves = ref([])
+const coach = computed(() => {
+  const fen = steps.value.at(-1).fen
+  if (new Chess(fen).isGameOver()) return '#/coach'
+  const as = role.value === 'both' ? fen.split(' ')[1] : role.value
+  return '#/coach/line/' + props.lesson.id + '/' + as
+})
 const sides = computed(() => [
   { id: 'w', label: color('w') },
   { id: 'b', label: color('b') },
@@ -60,6 +84,8 @@ function retry() {
   helped.value = false
   solved.value = 0
   attempts.value = 0
+  moves.value = []
+  award.value = null
   answer.value = null
   variation.value = null
   history.value = []
@@ -72,14 +98,28 @@ function setRole(c) {
   if (c !== 'both') side.value = c
   retry()
 }
-function solve(code) {
+async function solve(code) {
   attempts.value++
   miss.value = goal.value.code !== code
   if (miss.value) return
+  moves.value.push(code)
   solved.value++
   hint.value = false
   index.value = Math.min(steps.value.length - 1, index.value + (role.value === 'both' ? 1 : 2))
-  if (!goal.value) emit('complete', { line: props.lesson.line, role: role.value })
+  if (!goal.value) {
+    const memory = !guided.value && !helped.value && attempts.value === solved.value
+    const played = moves.value
+    emit('complete', { line: props.lesson.line, role: role.value })
+    const result = await api('training/lesson', {
+      id: props.lesson.id,
+      role: role.value,
+      memory,
+      moves: played,
+    })
+    // A restart while a previous completion is saving belongs to the new round.
+    if (played === moves.value) award.value = result
+    emit('reward')
+  }
 }
 function changeMode() {
   guided.value = !guided.value
@@ -138,8 +178,16 @@ const answer = ref(null),
   depth = ref(0)
 async function compare(code) {
   const r = props.item
+  if (pending.value) return
   pending.value = true
   try {
+    const result = await api('training/attempt', {
+      player: props.player,
+      run: r.run,
+      ply: r.ply,
+      move: code || null,
+      day: props.day || undefined,
+    })
     const path = 'games/' + r.game
     const [g, a] = await Promise.all([
       api(path + '?rev=' + r.rev),
@@ -147,7 +195,8 @@ async function compare(code) {
     ])
     const i = r.ply - 1
     const move = g.plies[i]
-    const verdict = decision(move, i, a.positions, a.comparisons[i])
+    const pair = props.day && !r.deep ? undefined : a.comparisons[i]
+    const verdict = decision(move, i, a.positions, pair)
     if (!verdict?.best?.best) return
     answer.value = {
       move,
@@ -155,8 +204,12 @@ async function compare(code) {
       guess: code,
       frame: frames(r.fen, [code || verdict.best.best])[1],
     }
-    emit('answer', code === verdict.best.best)
+    award.value = result
+    emit('answer', result)
     preview(null)
+  } catch (e) {
+    if (props.day && e.message === 'Dagens utmaning har bytts ut') emit('exit')
+    throw e
   } finally {
     pending.value = false
   }
@@ -175,8 +228,8 @@ function play(code) {
   if (props.free) {
     history.value.push(code)
     reply()
-  } else if (props.lesson) solve(code)
-  else compare(code)
+  } else if (props.lesson) return solve(code)
+  else return compare(code)
 }
 const frame = computed(() => {
   if (props.free) return { fen: freeGame.value.fen(), code: history.value.at(-1) }
@@ -191,7 +244,7 @@ const interactive = computed(() =>
       : !pending.value && !answer.value,
 )
 const turn = computed(() => color(frame.value.fen.split(' ')[1]))
-const matched = computed(() => answer.value?.guess === answer.value?.verdict.best.best)
+const matched = computed(() => award.value?.correct)
 const prompt = computed(() => {
   if (freeGame.value?.isCheckmate()) return t('Schackmatt')
   if (freeGame.value?.isDraw()) return t('Remi')
@@ -206,10 +259,24 @@ const prompt = computed(() => {
 <template>
   <div class="stack studio-board">
     <div class="row spread">
-      <button class="link" @click="emit('exit')"><ArrowLeft />{{ tr('Tillbaka', 'Back') }}</button>
+      <button class="link" :disabled="pending" @click="emit('exit')">
+        <ArrowLeft />{{ tr('Tillbaka', 'Back') }}
+      </button>
       <button class="link" @click="side = side === 'w' ? 'b' : 'w'">
         <FlipVertical2 />{{ tr('Vänd brädet', 'Flip board') }}
       </button>
+    </div>
+    <div v-if="day" class="challenge-progress">
+      <strong><CalendarCheck2 />{{ tr('Dagens utmaning', 'Daily challenge') }}</strong>
+      <span class="challenge-slots">
+        <i
+          v-for="(slot, n) in daily"
+          :key="n"
+          :class="[slot.status, { active: n === step }]"
+          aria-hidden="true"
+        ></i>
+      </span>
+      <b>{{ step + 1 }} / {{ daily.length }}</b>
     </div>
     <div class="review">
       <div class="play stack">
@@ -235,6 +302,29 @@ const prompt = computed(() => {
           @step="depth = $event"
           @exit="preview(null)"
         />
+        <div v-if="award" class="opening-reward" role="status">
+          <strong><Zap />+{{ award.xp }} XP</strong>
+          <span v-if="!award.xp">
+            {{
+              !lesson && award.first
+                ? tr(
+                    'Visad lösning. Öva gärna igen.',
+                    'Answer revealed. Try it again for practice.',
+                  )
+                : tr('Dagens poäng är redan räknade.', 'Today’s result is already counted.')
+            }}
+          </span>
+          <span v-else-if="lesson">{{
+            !guided && !helped && attempts === solved
+              ? tr('Felfritt ur minnet', 'Perfect recall')
+              : tr('Variant genomförd', 'Line completed')
+          }}</span>
+          <span v-else>{{
+            matched
+              ? tr('Rätt på första försöket', 'First try correct')
+              : tr('Försök registrerat', 'First attempt saved')
+          }}</span>
+        </div>
         <template v-if="lesson">
           <progress
             :max="steps.length - 1"
@@ -305,7 +395,7 @@ const prompt = computed(() => {
           </button>
         </div>
       </div>
-      <div class="panel stack">
+      <div class="panel stack" :class="{ 'lesson-ready': lesson && !goal }">
         <template v-if="free">
           <div class="eyebrow"><Swords />{{ tr('Spela själv', 'Self-play') }}</div>
           <template v-if="sparring">
@@ -334,6 +424,13 @@ const prompt = computed(() => {
           <p class="history">{{ freeGame.history().join(' ') }}</p>
         </template>
         <template v-else-if="lesson">
+          <div class="study-path">
+            <span :class="{ current: guided }"><BookOpen />{{ tr('Lär dig', 'Learn') }}</span>
+            <ArrowRight />
+            <span :class="{ current: !guided }"><Brain />{{ tr('Minns', 'Recall') }}</span>
+            <ArrowRight />
+            <span><Bot />{{ tr('Spela', 'Play') }}</span>
+          </div>
           <small v-if="lesson.eco">{{ lesson.eco }}</small>
           <h2>{{ t(lesson.name) }}</h2>
           <p v-if="lesson.eco">
@@ -345,6 +442,12 @@ const prompt = computed(() => {
             }}
           </p>
           <p v-if="lesson.idea && (guided || !goal)">{{ t(lesson.idea) }}</p>
+          <small>{{
+            tr(
+              'Få 3 XP för varianten eller totalt 12 XP utan misstag och ledtrådar ur minnet. Gäller per sida och dag.',
+              'Earn 3 XP for the line or a total of 12 XP for perfect recall without hints. Each side scores once a day.',
+            )
+          }}</small>
           <div class="tabs">
             <button
               v-for="c in sides"
@@ -366,11 +469,26 @@ const prompt = computed(() => {
                   )
             }}
           </p>
-          <button class="primary" @click="changeMode">
+          <button class="course-mode" :class="{ primary: guided || goal }" @click="changeMode">
             {{
               guided ? tr('Spela ur minnet', 'Play from memory') : tr('Visa stegen', 'Guided mode')
             }}
           </button>
+          <a :href="coach" class="button coach-link" :class="{ gold: !goal && !guided }"
+            ><Bot />{{ tr('Spela mot coachen', 'Play the coach') }}<ArrowRight
+          /></a>
+          <small v-if="coach === '#/coach'">{{
+            tr(
+              'Varianten slutar partiet. Coachen startar ett nytt.',
+              'This line ends the game. The coach starts a new one.',
+            )
+          }}</small>
+          <small v-else>{{
+            tr(
+              'Mot coachen börjar du från variantens slutställning.',
+              'The coach starts from the final position of this line.',
+            )
+          }}</small>
           <button @click="retry"><RotateCcw />{{ tr('Börja om', 'Restart') }}</button>
           <p v-if="index">{{ frame.text }}</p>
           <details v-if="guided || !goal">
@@ -385,6 +503,12 @@ const prompt = computed(() => {
             >{{ tr('Från ditt parti mot', 'From your game against') }} {{ item.opponent }}</small
           >
           <h2>{{ tr('Hitta motorns drag', 'Find the engine move') }}</h2>
+          <small>{{
+            tr(
+              'Första försöket per läge och dag ger 10 XP för rätt svar, 2 för ett annat drag och 0 för visad lösning.',
+              'The first try per position each day earns 10 XP for the engine move, 2 for another move or 0 for a reveal.',
+            )
+          }}</small>
           <p>
             {{
               tr(
@@ -423,7 +547,7 @@ const prompt = computed(() => {
             :active="variation?.name"
             @preview="preview"
           />
-          <a :href="'#/game/' + item.game + '/' + item.ply + '/' + item.side"
+          <a :href="`#/game/${item.game}/${item.ply}/${item.side}/${item.run}/${item.rev}`"
             >{{ tr('Se hela partiet', 'Review full game') }} →</a
           >
         </template>
@@ -438,6 +562,107 @@ const prompt = computed(() => {
 .studio-board,
 .play {
   gap: 10px;
+}
+.challenge-progress,
+.opening-reward {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #163e40;
+  color: #fffefa;
+  border-radius: 14px;
+  padding: 13px 18px;
+}
+.challenge-progress strong,
+.opening-reward strong,
+.challenge-slots,
+.study-path,
+.study-path span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.challenge-progress strong svg,
+.opening-reward strong {
+  color: #ffda92;
+}
+.challenge-slots {
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 56px;
+}
+.challenge-slots i {
+  flex: 1;
+  max-width: 76px;
+  height: 8px;
+  border-radius: 8px;
+  background: #ffffff47;
+}
+.challenge-slots .active {
+  background: #ffda92;
+}
+.challenge-slots .pass {
+  background: #90e0bf;
+}
+.challenge-slots .fail {
+  background: #ffa986;
+}
+.challenge-slots .hint {
+  background: #e8e2d5;
+}
+.opening-reward {
+  justify-content: flex-start;
+  font-size: 0.93rem;
+  font-weight: 700;
+}
+.opening-reward strong {
+  font-size: 1.04rem;
+}
+.opening-reward svg {
+  fill: currentColor;
+}
+.study-path {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 750;
+  gap: 5px;
+}
+.study-path span {
+  gap: 4px;
+}
+.study-path svg {
+  width: 16px;
+}
+.study-path .current {
+  color: var(--teal);
+}
+.coach-link:not(.gold) {
+  background: #e2eee7;
+  color: var(--teal);
+  border-color: #b3d2c5;
+}
+.coach-link:hover {
+  box-shadow: 0 0 0 1px var(--teal);
+}
+@media (max-width: 950px) {
+  .lesson-ready .course-mode.primary,
+  .lesson-ready .coach-link.gold {
+    order: -1;
+  }
+}
+@media (max-width: 440px) {
+  .challenge-progress {
+    padding: 10px 12px;
+    font-size: 0.81rem;
+  }
+  .challenge-slots {
+    gap: 4px;
+  }
 }
 .cue {
   display: flex;

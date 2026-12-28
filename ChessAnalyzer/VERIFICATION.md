@@ -1,5 +1,19 @@
 # Verification · ChessAnalyzer
 
+## Daily challenges, opening mastery and coach games · 28 December 2026
+
+Used synthetic games, mock archive HTTP fixtures, an isolated Chrome profile and disposable databases. No account sync, real game history, hosted workflow, publication or NAS access. See the [usage and scoring guide](README.md#daily-challenges-and-mastery).
+
+- Windows Node 22.23.3, native Stockfish 19 with `nn-1a298aa575a0.nnue`. In `server`, `node --no-experimental-fetch --test test/first.test.js` found `d8h4` (`Qh4#`) at 31 nodes. `node --test "test/*.test.js"` passed 41/41 with no skips. From the app directory `./tests/smoke.ps1` passed against a disposable loopback process, including authentication, duplicate handling, export, restore and the pre-restore snapshot.
+- Tested all six coach settings. Stockfish advertised a 1320–3190 Elo range. The full-strength evaluation after `e4` was identical across the settings. Every reply was legal. Checked both orientations, mate, a repetition draw, stale tabs, queue priority, shutdown and returning to unrestricted analysis. A hint yielded 0 XP. In the **Queen sacrifice** exercise, `Qg8+` earned Brilliant and 3 XP, `Rxg8` followed and `Nf7#` won the game. The coach response withheld the mating move until the human played it.
+- Daily tests checked the three-position limit, Stockholm midnight, pinned revisions, the first attempt per position, reveals, duplicate requests, the coach XP cap and independent archive counts. Tested upgrading a v1 database, reading a v1 backup, replaying v2 games on restore and rejecting invalid training records. A guided `e4 e5` as both colours earned 3 XP. Perfect recall of the same line added 9. Reviewing an already scored daily challenge awarded 0.
+- In `web`, `node --test tests/guide.test.js` passed 4/4. Built with `node node_modules/vite/bin/vite.js build` and ran `node tests/journey.js` with Chrome. All 64 captured views passed the horizontal overflow and axe WCAG A/AA checks across 1440, 1280, 390 and 320 px widths. No external browser requests or page errors. Covered the personal challenge, mastery retry, pinned review link, guided and memory play, phone preview, both sides, win bar persistence, grading, hint, resignation, resuming a game, retrying a miss and reviewing with the engine unavailable. Screenshots remain in ignored `.local/screens`.
+- From `ChessAnalyzer`, `docker buildx build --platform linux/amd64 --provenance=false --sbom=false --tag chess-analyzer:latest --output "type=docker,dest=.local/chess-analyzer-v13.tar" .` produced 221,287,936 bytes. SHA-256 `2bdc631a1caf26e3e124ddff89d3fb6a7ae2dd245fc1462a6aaa004616b39149`.
+
+- Loaded this exact tar with `docker load` in a disposable, offline `docker:20.10.3-dind` daemon. Ran `node /app/tests/container-probe.mjs initial`, restarted the app, then ran `node /app/tests/container-probe.mjs restart`. Both passed on Alpine Node 22.24.0 with Stockfish 19. The database retained one reviewed archive game and two separate coach games, including a mate and a game in progress as Black. The fixture retained 2 opening XP and 3 endgame XP. All 41 server tests passed inside the loaded image. The temporary daemon was removed.
+
+Outstanding checks include physical phones and screen readers, large private archives, and response times on the target NAS. The 600 and 1000 presets mix random moves into the lowest supported level. No level is calibrated against human results. The win bar describes the engine's position estimate. Mastery is a practice metric across the shared local learner profile.
+
 ## Opening trainer, playing level and English · 27 December 2026
 
 All player and game data used here was synthetic. Tests used local disposable storage, mock player HTTP responses and an isolated browser. No private games, hosted Actions run, publication or NAS deployment were involved. The schema and portable backup format are unchanged.

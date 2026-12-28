@@ -1,6 +1,6 @@
 # Efterdrag · ChessAnalyzer
 
-A self-hosted archive for **finished standard chess games** in Swedish and English. Choose **EN** or **SV** in the header to change languages. The browser remembers the choice. Player names, notes, original game tags and notation stay intact. Vue renders the board. A native Stockfish 19 process on the server analyses saved games even after the browser closes. SQLite stores original PGNs, move histories, runs, reviews, notes and practice schedules.
+A self-hosted archive for **finished standard chess games**, with a separate training room for games against Stockfish 19. Choose **EN** or **SV** in the header. The browser remembers the choice. Player names, notes, original game tags and notation stay intact. Vue renders the board. The native engine on the server analyses saved games even after the browser closes. SQLite stores the archive, practice schedules, training games and progress.
 
 [Verification and limitations](VERIFICATION.md) · [Engine and asset provenance](NOTICES.md) · [Synthetic PGN](tests/mate.pgn)
 
@@ -24,10 +24,37 @@ Open **Öppningar / Openings** on desktop or in the phone navigation. To practis
 - **Start training** opens the board before a miss. Tap a piece and destination or choose **Reveal answer**. Compare the original move and Stockfish's saved choice with the arrows and playback controls. A different try may also be good. This drill checks the exact saved choice and grades only the original game. The score counts first tries in this selection, including reveals as unsolved. For fresh engine evaluation of alternatives and scheduled practice, use **Practice** on confirmed cards.
 - **Play your past self** uses up to 150 matching games in the opposing colour, including unanalysed games. The archive plays the most frequent response from that position. Each game gets one vote, with the most recent occurrence breaking ties. For example, choose **As Black** against FixtureWhite, play the e-pawn two squares and watch White repeat the g-pawn move. A new position or the end of move 10 stops the replies. Undo or take over both sides.
 - **Guide** provides 39 short lessons with tips and 3,865 named lines, including openings and defences. Search by name, ECO code or sequence, for example `Najdorf`, `B90` or `e4 c5`. The **Advanced** filter selects longer lines of at least 14 half-moves. A named line can include a trap or mistake. A game report links to the matching reference sequence, which may reach the same position in a different order.
-- Pick White, Black or both. Follow highlighted squares and plain-language prompts, then try **Play from memory**. Hints show the next move. Completing a line records it in this browser. The language and completed lines are device preferences outside the server backup. Personal drills leave the existing XP and repetition schedule alone.
+- Pick White, Black or both. Follow highlighted squares and plain-language prompts, then try **Play from memory**. Hints show the next move. Choose **Play the coach** to play on from the final position of the line. For a line that ends the game, choose a fresh starting position instead. Local checkmarks and language are device preferences. The server stores XP and mastery. Opening drills leave scheduled practice intervals unchanged.
 - **Self-play** starts from the initial position or a board under study. Play both sides with legal moves, undo, flip and restart. Free play remains in the browser, without saving a game or sending a position to the engine.
 
 The opening catalogue ships with the app. To regenerate it, put the original `a.tsv` through `e.tsv` from the [pinned CC0 release](NOTICES.md#opening-catalogue) in `.local/eco`. Run `node build-openings.js` from `server`. This checks the file digests and replays every line. Keep `shared/eco.json` and `shared/eco-positions.json` together in row order. Only the name and move list catalogue loads in the browser when opening the trainer.
+
+## Daily challenges and mastery
+
+1. Open **Openings → My games** and select a player. **Start daily challenge** gives you up to three distinct positions from your opening mistakes. If there are none yet, analyse a finished game or try the Guide. No automatic import or search is triggered.
+2. The daily set uses both colours and all time controls for the selected player. It draws from the latest 150 games, prioritising new or least recently assigned positions, then repeat misses and severity. The first available set stays pinned to its saved analysis and game revision for the Stockholm day. The colour and time control filters apply to regular drills. Resume unfinished challenges or review completed ones.
+3. Open **Mastery → Needs work** to revisit a missed position or study the opening family. Mastery groups variations by their opening family. It uses first attempts on personal positions, perfect recall runs and unassisted coach opening moves. A reveal counts as a miss. Guided study earns XP without inflating the test score.
+
+Mastery is the success rate over the last 20 tests or fewer, multiplied by the smallest of 1, total tests / 5 and distinct test days / 3. Five correct tests over three days can reach 100%. A recent success rate below 70% flags a family for practice. This is a learning aid. The archive has one shared learner profile, including study of friends’ games. Changing the selected player changes the source positions. It does not create another XP account.
+
+| Activity | XP rules per Stockholm day |
+| --- | --- |
+| Daily and personal opening drills | First try per position across both modes earns 10 for the saved engine choice, 2 for another legal move or 0 for revealing. Retries are free. |
+| Guide and memory | Completing a line with guidance, hints or errors earns 3. Perfect recall earns 12 in total, so a clean repeat after guidance adds 9. Each move sequence and role has one daily limit. The server checks the move sequence and the browser reports unassisted recall. |
+| Coach games | A good or better move, including book, earns 3. Other moves earn 1. A hint spends the turn's points. The daily coach limit is 60 XP. The phase before your move determines where the XP goes. |
+| Scheduled Practice | Independent first attempt per card earns 10 for a pass or 2 for a miss. Revealing first earns 0 and inconclusive searches do not count. |
+
+These activities share a streak and one level every 50 XP. A reveal alone does not extend the streak. **Coach** shows opening, middlegame, endgame and practice totals.
+
+## Playing the coach
+
+- Choose **Coach** in the side menu or phone navigation. Choose your opponent, colour and starting position. Play a full game, start in an Italian middlegame, practise a pawn or rook ending, or try **Mate in one** and **Queen sacrifice**. **Choose opening** goes to the guide. On a phone expand **Preview position** to inspect a selected exercise. **More** contains the other navigation links.
+- Tap a piece and a highlighted square. Look beside your name for the grade and XP. **Show engine move** draws an arrow from the previous position. Tips describe observable effects such as a fork, a forced reply or control of a central square. **Hint** highlights the current recommendation and forfeits XP for this move even after a reload.
+- **Win chance** toggles the side bar and percentages together. The browser remembers the choice. The bar follows the board orientation. Its three segments show White win, draw and Black win under strong play. They describe the position and do not predict your personal odds against a particular coach.
+- **Save and exit** returns to the training room. Reopen a game under **Training history**. The server saves a turn with its reply and XP together. Use the move list or arrow keys for replay, and **Return to game** to resume. After a game, retry inaccuracies, mistakes and blunders without extra XP, download its PGN, or play a rematch. Games end by the board result, resignation or a draw at 600 half-moves including the opening prefix. Games are untimed.
+- Coach games stay out of Chess.com history, archive totals, tournaments, performance estimates and the review inbox. They never sync. The server accepts fixed exercises and catalogue IDs, then legal moves in its own training game. Free boards and arbitrary FENs cannot be submitted for coach evaluation.
+
+**Strength and evaluation.** All levels are approximate. Stockfish 19 uses `UCI_LimitStrength` and `UCI_Elo` for 1400, 1800, 2200 and 2600. For the 600 and 1000 presets, the 1320 engine floor is mixed with a random legal move 40% and 18% of the time respectively. A separate unrestricted 20,000-node search supplies feedback and `UCI_ShowWDL` estimates, with a 50,000-node retry if needed. The limited reply has a 20,000-node budget. The worker serves coach requests between jobs. Resume a paused queue to play. Saved games can still be reviewed with the engine offline.
 
 ## Estimated playing level
 
@@ -67,7 +94,7 @@ Try **Importera → Klistra in PGN → Damoffret** for a queen sacrifice or **Ö
 These are Efterdrag estimates. A complete deep comparison takes precedence and may change the grade. **Statistik → Dragprofil** uses the latest completed analysis per current game revision with the selected filters. Choose **fabrikanten** or a friend for that player's games on both sides. All-player totals use White. Tap a grade to open its most recent example. **Träningsfokus** selects the phase with the most mistakes and blunders, breaking ties by rate. Opening covers moves 1–10. Endgame takes priority when the combined non-pawn material excluding kings is at most 14 points (3 for each minor piece, 5 for rooks, 9 for queens).
 
 - **Dragduellen** offers up to five shuffled mistakes or blunders from the selected side of a completed analysis. Preview two choices, pick one and explore the replies, then revisit the positions from the round results. The score belongs to that round only. It never schedules a search, awards XP or updates practice intervals.
-- **Träna** has a daily goal of attempting one position without revealing the answer. The first conclusive attempt per card per Stockholm day earns 10 XP for a pass or 2 for a miss. A reveal first blocks points for the card that day. Uncertain attempts do not count. The streak survives until a full day is missed. Every 50 XP earns a level. The archive and practice screen show the last seven days. XP belongs to the shared local archive and is reconstructed from attempts after restore. Player filters only affect game metrics.
+- **Träna** shows the shared daily goal, streak and last seven days. See [daily challenges and mastery](#daily-challenges-and-mastery) for the XP rules. The streak survives until a full day is missed. Progress is reconstructed from saved attempts after restore.
 
 ## Local Docker
 
@@ -143,6 +170,8 @@ The optional Hemma integration expects CHESS_SUMMARY_TOKEN to match DASHBOARD_RE
 Copy the app directory to `/volume1/docker/chess-analyzer`. From there run `sudo cp .env.example .env` on first setup, edit `.env` privately, then run `sudo docker-compose up -d --build`. Compose 1.28 uses the hyphen. The UI tar path avoids compiling on the NAS.
 
 ### Update, export and rollback
+
+Version 1.3 adds SQLite migration 2 and portable backup format 2. A backup includes daily positions, attempts, lesson rewards, active and finished coach games and phase XP. Restoring a version 1 export starts with empty new training tables and retains earlier practice attempts. A restore replaces the entire local store. Browser preferences and unsaved self-play are outside the backup.
 
 - Keep the previous image tar and verify a current snapshot. Import the new tar under the same tag. Stop the container, verify the mounted path and choose **Action → Reset** (or **Clear**), then start it. Check the version in Settings, the previous records and a new test write. Preserve the mount.
 - SQLite lives at `/data/chess-analyzer.db`. Startup and 24-hour snapshots use VACUUM INTO under `/data/backups`. Retention keeps the last 30 regular snapshots. Pre-migration and pre-restore copies are separate. A failed pre-migration backup aborts the upgrade.

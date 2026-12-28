@@ -180,7 +180,9 @@ function select(line, k, title) {
     <p>{{ $t('Analysera ett parti eller sätt ett bokmärke i en ställning du vill träna på.') }}</p>
     <a class="button primary" href="#/games">{{ $t('Välj parti') }}</a>
   </section>
-  <a class="button practice-more" href="#/openings"
-    >{{ $tr('Öva öppningar från mina partier', 'Train openings from my games') }} →</a
-  >
+  <div class="row practice-more">
+    <a class="button" href="#/openings">{{ $tr('Dagens öppningar', 'Daily openings') }} →</a>
+    <a class="button" href="#/openings/mastery">{{ $tr('Mina nivåer', 'My mastery') }} →</a>
+    <a class="button" href="#/coach">{{ $tr('Spela mot coachen', 'Play the coach') }} →</a>
+  </div>
 </template>

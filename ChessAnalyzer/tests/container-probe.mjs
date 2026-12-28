@@ -56,7 +56,30 @@ const { quality } = await get('stats?player=Local')
 assert.equal(quality.covered, 2)
 assert.equal(quality.counts.blunder, 1)
 assert.equal(quality.samples.blunder.ply, 3)
-assert.equal((await get('practice/progress')).xp, 0)
+if (process.argv[2] !== 'restart') {
+  assert.equal((await get('practice/progress')).xp, 0)
+  const { daily, today } = await get('training?player=Local')
+  const first = daily.items[0]
+  assert.equal(first.ply, 3)
+  await post('training/attempt', {
+    run: first.run,
+    ply: first.ply,
+    day: today,
+    player: 'Local',
+    move: 'g2g4',
+  })
+  await post('coach', { setup: 'mate', elo: 1400, side: 'w' })
+  await post('coach/1', { action: 'move', move: 'h1h8', ply: 0 })
+  await post('coach', { setup: 'standard', elo: 1400, side: 'b' })
+}
+const progress = await get('practice/progress')
+assert.equal(progress.xp, 5)
+assert.equal(progress.phases.opening, 2)
+assert.equal(progress.phases.end, 3)
+assert.equal((await get('coach/1')).result, '1-0')
+assert.equal((await get('coach/2')).turns.length, 1)
+assert.equal((await get('coach')).total, 2)
+assert.equal((await get('games')).total, 1)
 console.log(
   'Verified',
   process.argv[2],

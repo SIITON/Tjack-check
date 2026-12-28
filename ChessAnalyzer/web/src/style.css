@@ -204,10 +204,53 @@ aside {
 .practice-more {
   margin-top: 16px;
 }
+.page-coach:has(.coach-play) > header {
+  margin-bottom: 4px;
+}
+.page-coach:has(.coach-play) > header .eyebrow {
+  display: none;
+}
+.page-coach:has(.coach-play) h1 {
+  font-size: 1.85rem;
+}
+.page-coach:has(.coach-play) {
+  padding-top: calc(12px + env(safe-area-inset-top));
+}
 .study-link {
   overflow-wrap: anywhere;
 }
+.nav-more {
+  display: none;
+}
+.more-menu {
+  color: var(--ink);
+  border: 0;
+  background: var(--paper);
+  width: min(400px, 94vw);
+  border-radius: 20px;
+  padding: 12px 20px 20px;
+}
+.more-menu::backdrop {
+  background: #0b252cb0;
+}
+.more-menu a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 1.04rem;
+  padding: 16px 6px;
+  border-top: 1px solid var(--rule);
+}
 @media (min-width: 760px) {
+  nav a {
+    padding-block: 11px;
+  }
+  nav a.active {
+    box-shadow: inset 3px 0 var(--gold);
+  }
+  .brand {
+    margin-bottom: 28px;
+  }
   aside {
     overflow: auto;
   }
@@ -947,18 +990,30 @@ td:first-child {
   .engine,
   nav .nav-review,
   nav .nav-players,
+  nav .nav-queue,
+  nav .nav-settings,
   nav b {
     display: none;
   }
   nav {
     display: grid;
-    grid-template-columns: 1fr 1.2fr 0.9fr 1fr 0.65fr 1.27fr;
+    grid-template-columns: 0.95fr 1.15fr 1.24fr 0.95fr 1.15fr 0.8fr;
     gap: 1px;
   }
+  .nav-more {
+    display: flex;
+    color: #c5d6d4;
+    background: transparent;
+  }
+  .nav-more:hover,
+  .nav-more.active {
+    color: var(--gold);
+    background: #25494b;
+  }
   nav a,
-  nav .nav-settings {
+  nav .nav-more {
     flex-direction: column;
-    font-size: clamp(0.58rem, 2.7vw, 0.74rem);
+    font-size: clamp(0.62rem, 2.94vw, 0.78rem);
     gap: 4px;
     padding: 8px 3px;
     margin: 0;

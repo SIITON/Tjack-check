@@ -199,7 +199,7 @@ test('pre-migration, pre-restore, rollback protection and rotation', async () =>
     for (let i = 0; i < 32; i++) db.backup()
     const files = readdirSync(join(dir, 'backups'))
     assert.equal(files.length, 32)
-    assert.ok(files.some((f) => f.startsWith('before-v2')))
+    assert.ok(files.some((f) => f.startsWith('before-v' + (migrations.length + 1))))
     assert.ok(files.some((f) => f.startsWith('before-restore')))
   } finally {
     db.close()

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import {
   BookOpen,
   Swords,
@@ -9,14 +9,19 @@ import {
   ArrowRight,
   GraduationCap,
   Compass,
+  Trophy,
+  Bot,
 } from '@lucide/vue'
 import { start, lines } from '../../shared/openings.js'
+import { day } from '../../shared/calc.js'
 import { repertoire } from '../../shared/repertoire.js'
 import { api, filters, settings, color } from './api.js'
 import { tr, t } from './i18n.js'
 import { grades } from '../../shared/decisions.js'
 import OpeningBoard from './OpeningBoard.vue'
 import OpeningDiagram from './OpeningDiagram.vue'
+import OpeningDaily from './OpeningDaily.vue'
+import OpeningMastery from './OpeningMastery.vue'
 
 const props = defineProps(['initial'])
 const player = ref(filters.player || 'fabrikanten'),
@@ -25,8 +30,13 @@ const player = ref(filters.player || 'fabrikanten'),
 const data = ref(),
   busy = ref(false),
   loaded = ref('')
-const tab = ref(props.initial != null ? 'guide' : 'mine')
+const tab = ref(props.initial === 'mastery' ? 'mastery' : props.initial != null ? 'guide' : 'mine')
 const lesson = ref(repertoire.find((r) => String(r.id) === props.initial))
+const memory = ref(false)
+const training = ref()
+const challengeDay = ref('')
+const daily = ref([])
+const reviewDaily = ref(false)
 const drill = ref(null),
   free = ref(''),
   limit = ref(12),
@@ -34,10 +44,23 @@ const drill = ref(null),
 const spar = ref(),
   unavailable = ref(false)
 const scores = ref({})
+const deck = computed(() => (challengeDay.value ? daily.value : data.value?.drills || []))
+const nextIndex = computed(() =>
+  deck.value.findIndex(
+    (r, i) => i > drill.value && (!challengeDay.value || reviewDaily.value || !r.status),
+  ),
+)
 const tried = computed(() => Object.keys(scores.value).length)
 const correct = computed(() => Object.values(scores.value).filter(Boolean).length)
-function record(match) {
-  if (drill.value != null) scores.value[drill.value] ??= match
+function record(result) {
+  if (drill.value == null) return
+  const item = deck.value[drill.value]
+  if (challengeDay.value) {
+    item.status = result.status
+  } else {
+    scores.value[drill.value] ??= result.status === 'pass'
+  }
+  if (result.first || challengeDay.value) return updateTraining()
 }
 const search = ref(''),
   level = ref('lessons')
@@ -89,6 +112,30 @@ function find() {
   if (level.value === 'long') limit.value = 12
   else filter(clean(search.value) ? 'all' : 'lessons')
 }
+let request = 0
+async function updateTraining() {
+  const current = ++request
+  const profile = await api(
+    'training?' + new URLSearchParams({ player: loaded.value || player.value }),
+  )
+  if (current === request) training.value = profile
+}
+function checkDay() {
+  if (
+    !document.hidden &&
+    training.value &&
+    training.value.today !== day() &&
+    !busy.value &&
+    drill.value == null
+  )
+    updateTraining()
+}
+const timer = setInterval(checkDay, 60000)
+document.addEventListener('visibilitychange', checkDay)
+onUnmounted(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', checkDay)
+})
 async function load() {
   const name = player.value.trim()
   if (!name || busy.value) return
@@ -97,16 +144,22 @@ async function load() {
   data.value = null
   personalLimit.value = 6
   scores.value = {}
+  training.value = undefined
   loaded.value = name
   try {
-    data.value = await api(
-      'openings?' + new URLSearchParams({ player: name, side: side.value, speed: speed.value }),
-    )
+    const [positions] = await Promise.all([
+      api(
+        'openings?' + new URLSearchParams({ player: name, side: side.value, speed: speed.value }),
+      ),
+      updateTraining(),
+    ])
+    data.value = positions
   } finally {
     busy.value = false
   }
 }
 async function challenge(as) {
+  if (busy.value) return
   const opponent = as === 'w' ? 'b' : 'w'
   busy.value = true
   try {
@@ -124,14 +177,40 @@ async function challenge(as) {
   }
 }
 if (tab.value === 'mine') load()
+else if (tab.value === 'mastery') updateTraining()
 function select(value) {
   if (value !== 'free') tab.value = value
   if (value === 'mine' && !data.value) load()
+  if (value === 'mastery' && !busy.value) updateTraining()
   if (value === 'free') free.value = start
 }
-function train(item) {
+function train(item, recall = false) {
+  memory.value = recall
   lesson.value = item
   window.scrollTo(0, 0)
+}
+function study(id, recall) {
+  const line = guided.find((r) => r.id === id) || repertoire[id]
+  if (line) train(line, recall)
+  else select('guide')
+}
+async function startDaily() {
+  if (training.value.today !== day()) await updateTraining()
+  const { items } = training.value.daily
+  if (!items.length) return
+  // Keep the active deck in order even as progress refreshes in the background.
+  daily.value = items
+  const pending = items.findIndex((r) => !r.status)
+  reviewDaily.value = pending < 0
+  challengeDay.value = training.value.today
+  practice(reviewDaily.value ? 0 : pending)
+}
+function revisit(item) {
+  if (training.value.today !== day()) return updateTraining()
+  daily.value = [item]
+  reviewDaily.value = true
+  challengeDay.value = training.value.today
+  practice(0)
 }
 function practice(index) {
   drill.value = index
@@ -150,6 +229,9 @@ function exit() {
   else {
     drill.value = null
     lesson.value = null
+    challengeDay.value = ''
+    daily.value = []
+    checkDay()
   }
   window.scrollTo(0, 0)
 }
@@ -161,25 +243,49 @@ function exit() {
     v-if="lesson || drill != null"
     :key="lesson?.id ?? drill"
     :lesson="lesson"
-    :item="data?.drills[drill]"
-    :next="drill != null && drill + 1 < data.drills.length"
+    :memory="memory"
+    :player="loaded || player"
+    :item="deck[drill]"
+    :day="challengeDay"
+    :daily="daily"
+    :step="drill"
+    :next="drill != null && nextIndex >= 0"
     @exit="exit"
-    @next="practice(drill + 1)"
+    @next="practice(nextIndex)"
     @explore="explore"
     @complete="mark"
     @answer="record"
+    @reward="updateTraining"
   />
   <div v-else-if="!free" class="stack repertoire">
-    <div class="tabs">
+    <div class="tabs opening-tabs">
       <button :class="{ chosen: tab === 'mine' }" @click="select('mine')">
         <Target />{{ tr('Mina partier', 'My games') }}
       </button>
       <button :class="{ chosen: tab === 'guide' }" @click="select('guide')">
         <BookOpen />{{ tr('Guide', 'Guide') }}
       </button>
-      <button @click="select('free')"><Swords />{{ tr('Spela själv', 'Self-play') }}</button>
+      <button :class="{ chosen: tab === 'mastery' }" @click="select('mastery')">
+        <Trophy />{{ tr('Nivåer', 'Mastery') }}
+      </button>
+      <button class="self" @click="select('free')">
+        <Swords />{{ tr('Spela själv', 'Self-play') }}
+      </button>
+      <a class="button" href="#/coach"><Bot />{{ tr('Spela mot coachen', 'Play the coach') }}</a>
     </div>
-    <template v-if="tab === 'mine'">
+    <template v-if="tab === 'mastery'">
+      <OpeningMastery
+        v-if="training"
+        :training="training"
+        @guide="select('guide')"
+        @study="study"
+        @revisit="revisit"
+      />
+      <p v-else role="status">
+        {{ tr('Hämtar träningsprofil…', 'Loading your training profile…') }}
+      </p>
+    </template>
+    <template v-else-if="tab === 'mine'">
       <form class="row find-player" @submit.prevent="load">
         <label
           >{{ tr('Spelare i arkivet', 'Archive player')
@@ -207,42 +313,54 @@ function exit() {
         {{ tr('Letar efter träningslägen…', 'Finding practice positions…') }}
       </p>
       <template v-if="data">
-        <div class="studio">
-          <div class="eyebrow"><Target />{{ loaded }} · {{ tr('Drag 1–10', 'Moves 1–10') }}</div>
-          <h2>
-            {{
-              data.drills.length
-                ? tr('Träna där du tappade greppet', 'Replay your turning points')
-                : tr('Bygg din repertoar', 'Build your repertoire')
-            }}
-          </h2>
-          <p v-if="data.drills.length">
-            {{ data.drills.length }}
-            {{
-              tr(
-                'ställningar att lösa. Börja med återkommande missar och jämför sedan dragen på brädet.',
-                'positions to solve. Start with recurring mistakes, then compare the moves on the board.',
-              )
-            }}
-          </p>
-          <p v-else-if="!data.eligible">
-            {{
-              tr(
-                'Importera ett avslutat parti från vanlig startställning och kör analysen. Du kan också börja direkt i guiden.',
-                'Import a finished game from the standard starting position and run analysis. Or start right away with the guide.',
-              )
-            }}
-          </p>
-          <p v-else>
-            {{
-              tr(
-                'Inga missar att öva på i analyserade öppningar med detta urval.',
-                'No mistakes to practise in the analysed openings for this selection.',
-              )
-            }}
-          </p>
+        <OpeningDaily
+          v-if="training.daily.items.length"
+          :player="loaded"
+          :daily="training.daily"
+          @start="startDaily"
+        />
+        <div :class="training.daily.items.length ? 'panel spar browse' : 'studio'">
+          <div class="blurb">
+            <div class="eyebrow"><Target />{{ loaded }} · {{ tr('Drag 1–10', 'Moves 1–10') }}</div>
+            <h2 v-if="!training.daily.items.length">
+              {{
+                data.drills.length
+                  ? tr('Träna där du tappade greppet', 'Replay your turning points')
+                  : tr('Bygg din repertoar', 'Build your repertoire')
+              }}
+            </h2>
+            <p v-if="data.drills.length">
+              {{ data.drills.length }}
+              {{
+                tr(
+                  'ställningar att lösa. Börja med återkommande missar och jämför sedan dragen på brädet.',
+                  'positions to solve. Start with recurring mistakes, then compare the moves on the board.',
+                )
+              }}
+            </p>
+            <p v-else-if="!data.eligible">
+              {{
+                tr(
+                  'Importera och analysera ett avslutat parti från vanlig startställning. Missar i öppningen blir dagens utmaningar. Du kan börja i guiden direkt.',
+                  'Import and analyse a finished game from the standard starting position. Opening mistakes become daily challenges. You can start with the guide right away.',
+                )
+              }}
+            </p>
+            <p v-else>
+              {{
+                tr(
+                  'Inga missar att öva på i analyserade öppningar med detta urval.',
+                  'No mistakes to practise in the analysed openings for this selection.',
+                )
+              }}
+            </p>
+          </div>
           <div class="row">
-            <button v-if="data.drills.length" class="gold" @click="practice(0)">
+            <button
+              v-if="data.drills.length"
+              :class="training.daily.items.length ? 'primary' : 'gold'"
+              @click="practice(0)"
+            >
               {{ tr('Starta träning', 'Start training') }} <ArrowRight />
             </button>
             <a v-else-if="!data.eligible" href="#/import" class="button gold">{{
@@ -251,8 +369,11 @@ function exit() {
             <a v-else-if="data.analysed < data.eligible" href="#/games" class="button gold">{{
               tr('Öppna arkivet', 'Open archive')
             }}</a>
-            <button @click="select('guide')">
+            <button v-if="!training.daily.items.length" @click="select('guide')">
               <BookOpen />{{ tr('Utforska guiden', 'Explore guide') }}
+            </button>
+            <button v-else @click="select('mastery')">
+              <Trophy />{{ tr('Mina framsteg', 'My progress') }}
             </button>
           </div>
         </div>
@@ -429,6 +550,19 @@ function exit() {
 .repertoire > .panel {
   margin-top: 0;
 }
+.blurb {
+  display: grid;
+  gap: 10px;
+}
+.blurb .eyebrow {
+  margin: 0;
+}
+.opening-tabs .self {
+  margin-left: auto;
+}
+.opening-tabs .button {
+  color: var(--teal);
+}
 .spar,
 .spar h3 {
   display: flex;
@@ -548,16 +682,57 @@ function exit() {
   padding-top: 12px;
   margin-top: auto;
 }
+@media (max-width: 1040px) {
+  .opening-tabs button,
+  .opening-tabs .button {
+    padding-inline: 10px;
+    font-size: 0.86rem;
+  }
+  .opening-tabs button:not(.self) svg {
+    display: none;
+  }
+}
 @media (max-width: 600px) {
-  .repertoire > .tabs button {
-    font-size: 0.81rem;
+  .opening-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+  .opening-tabs button,
+  .opening-tabs .button {
+    font-size: 0.84rem;
+    padding: 6px;
     gap: 5px;
+  }
+  .opening-tabs button {
+    grid-column: span 2;
+  }
+  .opening-tabs .self,
+  .opening-tabs .button {
+    grid-column: span 3;
+    margin: 0;
+  }
+  .opening-tabs .self:not(.chosen) {
+    border-color: var(--rule);
+    background: var(--paper);
+  }
+  .find-player {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
   }
   .find-player label {
     min-width: 100%;
+    grid-column: span 4;
+  }
+  .find-player button {
+    grid-area: 1/5/2/-1;
+    font-size: 0.84rem;
+    padding-inline: 5px;
   }
   .find-player select {
-    flex: auto;
+    grid-column: span 3;
+    width: 100%;
     padding-inline: 5px;
   }
   .position,
