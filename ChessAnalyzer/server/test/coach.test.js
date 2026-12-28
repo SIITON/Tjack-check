@@ -215,6 +215,50 @@ test(
 )
 
 test(
+  'coach grades the queen sacrifice as Brilliant without exposing the mating line',
+  { skip: !process.env.STOCKFISH_PATH },
+  async (t) => {
+    const { worker, call, close } = await localServer()
+    t.after(close)
+    await worker.boot()
+    const fresh = await call('coach', { ...start, setup: 'sacrifice' }, 201)
+    const path = 'coach/' + fresh.id
+    assert.doesNotMatch(JSON.stringify(fresh), /c4g8|Qg8|f8g8|Rxg8/)
+    const active = await call(path, turn(0, 'c4g8'))
+    assert.equal(active.turns[0].grade, 'brilliant')
+    assert.equal(active.turns[0].xp, 3)
+    assert.equal(active.turns[1].san, 'Rxg8')
+    assert.doesNotMatch(JSON.stringify(active), /h6f7|Nf7|"pv"/)
+    const backup = await call('export')
+    const stored = JSON.parse(backup.data.coach[0].data)
+    assert.deepEqual(stored.initial.pv, ['c4g8', 'f8g8'])
+    assert.deepEqual(stored.initial.san, ['Qg8+', 'Rxg8'])
+    for (const change of [
+      { pv: ['c4g8', 'f8f6'] },
+      { san: ['Qg8+', 'Rg8'] },
+      { pv: ['c4g8', 'f8g8', 'h6f7'], san: ['Qg8+', 'Rxg8', 'Nf7#'] },
+      { san: undefined },
+      { kind: 'cp' },
+    ]) {
+      const bad = structuredClone(backup)
+      bad.data.coach[0].data = JSON.stringify({
+        ...stored,
+        initial: { ...stored.initial, ...change },
+      })
+      await call('import', { backup: bad, confirm: 'ÅTERSTÄLL' }, 400)
+    }
+    await call('import', { backup, confirm: 'ÅTERSTÄLL' })
+    assert.deepEqual(await call(path), active)
+    const won = await call(path, turn(2, 'h6f7'))
+    assert.equal(won.reason, 'mate')
+    assert.deepEqual(
+      won.turns.map((m) => m.san),
+      ['Qg8+', 'Rxg8', 'Nf7#'],
+    )
+  },
+)
+
+test(
   'mate, PGN, restart and staged restore keep training out of the game archive',
   {
     skip: !process.env.STOCKFISH_PATH,

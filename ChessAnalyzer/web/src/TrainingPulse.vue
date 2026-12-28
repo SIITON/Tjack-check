@@ -77,6 +77,14 @@ watch(() => props.attempt, update)
           )
         }}
       </p>
+      <p>
+        {{
+          $tr(
+            'Öppningsguiden ger 3 XP med stöd eller upp till 12 XP ur minnet per variant, färg och dag. Träningspartier ger 1 eller 3 XP per eget drag utan ledtråd, högst 60 XP per dag.',
+            'A guided line earns 3 XP. Perfect recall brings it to 12 XP per line, side and day. Coach games earn 1 or 3 XP per unassisted turn, up to 60 XP a day.',
+          )
+        }}
+      </p>
     </details>
   </section>
 </template>

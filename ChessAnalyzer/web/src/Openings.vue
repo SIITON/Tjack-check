@@ -196,13 +196,14 @@ function study(id, recall) {
 }
 async function startDaily() {
   if (training.value.today !== day()) await updateTraining()
-  const { items, done } = training.value.daily
+  const { items } = training.value.daily
   if (!items.length) return
   // Keep the active deck in order even as progress refreshes in the background.
   daily.value = items
-  reviewDaily.value = done === items.length
+  const pending = items.findIndex((r) => !r.status)
+  reviewDaily.value = pending < 0
   challengeDay.value = training.value.today
-  practice(reviewDaily.value ? 0 : items.findIndex((r) => !r.status))
+  practice(reviewDaily.value ? 0 : pending)
 }
 function revisit(item) {
   if (training.value.today !== day()) return updateTraining()

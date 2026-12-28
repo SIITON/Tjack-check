@@ -182,6 +182,8 @@ onMounted(() => {
       :id="Number(route[1])"
       :index="Number(route[2]) || 0"
       :perspective="route[3]"
+      :initial-run="Number(route[4])"
+      :initial-rev="Number(route[5])"
     />
     <Practice v-if="page === 'practice'" :key="route.join('/')" :id="route[1]" />
     <Stats v-if="page === 'stats'" :key="version" />

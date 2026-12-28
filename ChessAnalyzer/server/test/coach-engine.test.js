@@ -133,6 +133,8 @@ test(
         1000,
       )
       assert.equal(report.kind, 'cp')
+      assert.equal(report.pv, undefined)
+      assert.equal(report.san, undefined)
       for (const code of [report.move, report.best]) {
         const b = new Chess()
         b.move('e4')
@@ -146,6 +148,8 @@ test(
       white: -1,
       kind: 'mate',
       wdl: [0, 0, 1000],
+      pv: ['d8h4'],
+      san: ['Qh4#'],
     })
     const analysis = await w.engine.search(mate, 3, 'mate')
     assert.equal(analysis.best, 'd8h4')

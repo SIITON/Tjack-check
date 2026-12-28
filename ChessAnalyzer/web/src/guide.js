@@ -165,6 +165,38 @@ export function frames(fen, codes) {
   return steps
 }
 
+// Describe what changes on the board, without guessing at the engine's plan.
+export function coachTip(frame) {
+  if (!frame) return
+  if (frame.tactic) return frame.tactic.text
+  const b = new Chess(frame.fen)
+  if (b.isGameOver()) return
+  const { color, type } = b.get(frame.to)
+  if (type === 'k' && Math.abs(frame.from.charCodeAt(0) - frame.to.charCodeAt(0)) === 2)
+    return tr(
+      'Rockaden flyttar kungen från centrum och aktiverar tornet i samma drag.',
+      'Castling moves the king away from the centre and brings the rook into play in one turn.',
+    )
+  const attacks = (square) => b.attackers(square, color).includes(frame.to)
+  const threat = b
+    .board()
+    .flat()
+    .find((p) => p && p.color !== color && p.type === 'q' && attacks(p.square))
+  if (threat)
+    return tr('Draget angriper damen på ', 'This move attacks the queen on ') + threat.square + '.'
+  const centre = ['d4', 'e4', 'd5', 'e5'].filter(attacks)
+  if (centre.length)
+    return (
+      tr('Från ', 'From ') +
+      frame.to +
+      tr(' bevakar pjäsen ', ', the piece covers ') +
+      centre.join(tr(' och ', ' and ')) +
+      tr(' i centrum.', ' in the centre.')
+    )
+  if (type === 'p' && (color === 'w' ? frame.to[1] === '7' : frame.to[1] === '2'))
+    return tr('Bonden är nu ett steg från förvandling.', 'The pawn is now one step from promotion.')
+}
+
 // Until a paired search is available, append the engine reply from the resulting position.
 export function routes(before, move, d, own) {
   const played = d.deep ? d.played.pv : [move.uci, ...(d.played?.pv ?? [])]

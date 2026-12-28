@@ -547,7 +547,7 @@ const prompt = computed(() => {
             :active="variation?.name"
             @preview="preview"
           />
-          <a :href="'#/game/' + item.game + '/' + item.ply + '/' + item.side"
+          <a :href="`#/game/${item.game}/${item.ply}/${item.side}/${item.run}/${item.rev}`"
             >{{ tr('Se hela partiet', 'Review full game') }} →</a
           >
         </template>

@@ -27,7 +27,7 @@ import { api, filters, settings, edit, flush, score, color, flash, refresh, date
 import Board from './Board.vue'
 import EvalGraph from './EvalGraph.vue'
 import Line from './Line.vue'
-const props = defineProps(['id', 'index', 'perspective'])
+const props = defineProps(['id', 'index', 'perspective', 'initialRun', 'initialRev'])
 const g = ref(),
   analysis = ref({ positions: [], cards: [] }),
   index = ref(0),
@@ -38,7 +38,6 @@ const preset = ref('quick'),
   variation = ref(null),
   variantDepth = ref(0),
   job = ref(null),
-  runId = ref(''),
   moves = ref()
 const fen = computed(() => (index.value ? g.value.plies[index.value - 1].fen : g.value.start))
 const decisions = computed(() =>
@@ -126,11 +125,23 @@ const note = computed(() => {
 let timer
 const path = 'games/' + props.id
 let disposed = false
+// A challenge or an explicit selection takes precedence over background analysis.
+let pinned = [props.initialRun, props.initialRev].every((n) => Number.isSafeInteger(n) && n > 0)
+let runId = pinned ? props.initialRun : null
+function selectRun(id) {
+  pinned = true
+  runId = id
+  return load()
+}
 async function load() {
-  const data = await api(path + '/analysis' + (runId.value ? '?run=' + runId.value : ''))
+  const requested = runId
+  const data = await api(path + '/analysis' + (requested ? '?run=' + requested : ''))
+  const revision =
+    data.run && data.run.rev !== g.value.rev ? await api(path + '?rev=' + data.run.rev) : null
+  if (disposed || requested !== runId) return
   analysis.value = data
-  if (data.run && data.run.rev !== g.value.rev) {
-    g.value = await api(path + '?rev=' + data.run.rev)
+  if (revision) {
+    g.value = revision
     go(0)
   }
 }
@@ -143,7 +154,7 @@ async function check() {
       j.payload.game === props.id &&
       ['running', 'queued', 'paused'].includes(j.state),
   )
-  if (job.value) runId.value = job.value.run
+  if (job.value && !pinned) runId = job.value.run
   comparing.value = jobs.filter(
     (j) => ['compare', 'bookmark'].includes(j.kind) && ['running', 'queued'].includes(j.state),
   )
@@ -155,7 +166,7 @@ async function check() {
   else refresh()
 }
 onMounted(async () => {
-  g.value = await api(path)
+  g.value = await api(path + (pinned ? '?rev=' + props.initialRev : ''))
   me.value = side.value = ['w', 'b'].includes(props.perspective)
     ? props.perspective
     : view(g.value, filters.player || settings.players[0]?.name || 'fabrikanten').side
@@ -215,6 +226,8 @@ function nextCritical() {
 }
 async function start() {
   await api(path + '/analysis', { preset: preset.value, side: me.value })
+  pinned = false
+  runId = null
   await check()
 }
 async function reviewed() {
@@ -597,10 +610,7 @@ function endDuel(ply) {
       <select
         :aria-label="$t('Analysversion')"
         :value="analysis.run?.id"
-        @change="
-          runId = $event.target.value;
-          load()
-        "
+        @change="selectRun(Number($event.target.value))"
         v-if="analysis.runs?.length"
       >
         <option v-for="r in analysis.runs" :key="r.id" :value="r.id">

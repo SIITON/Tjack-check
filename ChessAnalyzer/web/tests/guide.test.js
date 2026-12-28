@@ -1,11 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_POSITION } from 'chess.js'
-import { frames, routes } from '../src/guide.js'
+import { frames, routes, coachTip } from '../src/guide.js'
 import { language, t } from '../src/i18n.js'
 import { lines } from '../../shared/openings.js'
 import { grades } from '../../shared/decisions.js'
 const white = { mover: 'w', uci: 'g2g4' }
+test('coach explains the resulting board in either language without exposing the next move', () => {
+  const line = frames(DEFAULT_POSITION, ['e2e4', 'e7e5', 'g1f3'])
+  assert.equal(coachTip(), undefined)
+  assert.match(coachTip(line[1]), /d5 i centrum/)
+  language.value = 'en'
+  try {
+    assert.match(coachTip(line[2]), /d4 in the centre/)
+    assert.match(coachTip(line[3]), /d4 and e5/)
+    assert.match(
+      coachTip(frames('5r1k/6pp/7N/8/2Q5/8/8/K7 w - - 0 1', ['c4g8'])[1]),
+      /one legal way/,
+    )
+    assert.match(coachTip(frames('7k/8/P7/8/8/8/8/7K w - - 0 1', ['a6a7'])[1]), /promotion/)
+  } finally {
+    language.value = 'sv'
+  }
+})
 test('explain legal tactical consequences without suggesting a move on the prompt', () => {
   const fork = frames('3k3q/8/8/6N1/8/8/K7/8 w - - 0 1', ['g5f7'])
   assert.equal(fork[0].tactic, undefined)

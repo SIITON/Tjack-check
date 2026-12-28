@@ -83,7 +83,11 @@ export class Engine {
     this.child = null
   }
   async start() {
-    const child = (this.child = spawn(this.path, [], { shell: false, windowsHide: true, stdio: 'pipe' }))
+    const child = (this.child = spawn(this.path, [], {
+      shell: false,
+      windowsHide: true,
+      stdio: 'pipe',
+    }))
     const fail = (e) => {
       if (child === this.child) this.fail(e)
     }
@@ -155,7 +159,9 @@ export class Engine {
       throw Error('Ogiltig sökbudget')
     this.send(command)
     const lines = await this.exchange(
-      'go ' + (budget === 'mate' ? 'mate 1' : 'nodes ' + budget) + (only ? ' searchmoves ' + only : ''),
+      'go ' +
+        (budget === 'mate' ? 'mate 1' : 'nodes ' + budget) +
+        (only ? ' searchmoves ' + only : ''),
       'bestmove',
       90000,
     )
@@ -185,6 +191,12 @@ export class Engine {
       if (!score.wdl) throw Error('Tränaren kunde inte bedöma ställningen. Försök igen.')
       const { best, white, kind, wdl } = score
       const report = { best, white, kind, wdl }
+      // The sacrifice grade needs the engine's first move and the immediate reply.
+      // Keep these internal to the saved assessment, independent of the bot's choice.
+      if (kind === 'mate') {
+        report.pv = score.pv.slice(0, 2)
+        report.san = score.san.slice(0, 2)
+      }
       if (elo === null) return report
 
       // Below Stockfish 19's floor of 1320 these are practice presets, not calibrated ratings.
