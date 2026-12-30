@@ -14,6 +14,39 @@ import { manual } from '../src/imports/import.js'
 import { training, openingAttempt, finishLesson, coachAward } from '../src/training.js'
 import { progress } from '../src/progress.js'
 import { repertoire } from '../../shared/repertoire.js'
+import { endgames } from '../../shared/endgames.js'
+import { seed, append } from '../src/coach-state.js'
+
+test('all endgames replay, reward only complete lines and restore outside opening mastery', (t) => {
+  const db = new Store()
+  t.after(() => db.close())
+  const worker = new Worker(db)
+  for (const { id, fen, solution, tips } of endgames) {
+    const role = new Chess(fen).turn()
+    const ctx = seed({ setup: id, side: role, elo: 1800 })
+    const moves = []
+    for (const code of solution) {
+      assert.equal(ctx.board.isGameOver(), false, id)
+      const m = append(ctx, code)
+      if (m.color === role) moves.push(m.lan)
+    }
+    assert.equal(tips.length, moves.length, id)
+    if (['end-wall', 'end-net', 'end-box', 'end-rook'].includes(id))
+      assert.equal(ctx.board.isCheckmate(), true, id)
+    if (['end-square', 'end-behind'].includes(id)) assert.equal(ctx.board.isDraw(), true, id)
+    const data = { id, moves, role, memory: false }
+    assert.throws(() => finishLesson(db, { ...data, role: 'both' }))
+    assert.throws(() => finishLesson(db, { ...data, moves: moves.slice(1) }))
+    assert.equal(finishLesson(db, data).xp, 3)
+    assert.equal(finishLesson(db, { ...data, memory: true }).xp, 9)
+    assert.equal(finishLesson(db, { ...data, memory: true }).xp, 0)
+  }
+  const saved = portable(db)
+  restore(worker, saved, 'ÅTERSTÄLL')
+  assert.equal(progress(db).phases.end, endgames.length * 12)
+  assert.equal(progress(db).phases.opening, 0)
+  assert.deepEqual(training(db, 'Local').mastery, [])
+})
 
 const player = 'Synthetic'
 const pgn =

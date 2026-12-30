@@ -184,5 +184,6 @@ function select(line, k, title) {
     <a class="button" href="#/openings">{{ $tr('Dagens öppningar', 'Daily openings') }} →</a>
     <a class="button" href="#/openings/mastery">{{ $tr('Mina nivåer', 'My mastery') }} →</a>
     <a class="button" href="#/coach">{{ $tr('Spela mot coachen', 'Play the coach') }} →</a>
+    <a class="button" href="#/coach/endgames">{{ $tr('Träna slutspel', 'Train endgames') }} →</a>
   </div>
 </template>

@@ -1,11 +1,53 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_POSITION } from 'chess.js'
+import { DEFAULT_POSITION, Chess } from 'chess.js'
+import { travel } from '../src/boardMotion.js'
+import { study } from '../src/coachStudy.js'
 import { frames, routes, coachTip } from '../src/guide.js'
 import { language, t } from '../src/i18n.js'
 import { lines } from '../../shared/openings.js'
 import { grades } from '../../shared/decisions.js'
 const white = { mover: 'w', uci: 'g2g4' }
+test('motion follows legal plies in either direction, including castling and en passant', () => {
+  const b = new Chess()
+  for (const san of ['e4', 'a5', 'e5', 'd5', 'exd6']) {
+    const m = b.move(san)
+    const forward = travel(m.before, m.after)
+    assert.deepEqual(forward.paths, [[m.from, m.to]])
+    assert.deepEqual(travel(m.after, m.before).paths, [[m.to, m.from]])
+    assert.equal(forward.capture, m.isEnPassant() ? 'd5' : null)
+  }
+  assert.equal(travel(DEFAULT_POSITION, b.fen()), undefined)
+  const castle = new Chess('r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 17').move('O-O')
+  assert.deepEqual(travel(castle.before, castle.after).paths, [
+    ['e8', 'g8'],
+    ['h8', 'f8'],
+  ])
+  const promotion = new Chess('8/k1P5/2K5/8/8/8/8/8 w - - 0 1').move('c8=R')
+  assert.deepEqual(travel(promotion.before, promotion.after).paths, [['c7', 'c8']])
+})
+test('coach shows the discovered attack and the alternative from the original position', () => {
+  const turn = {
+    code: 'g2g4',
+    fen: new Chess().move('g4').after,
+    idea: ['e2e4'],
+    reply: ['d7d5', 'h2h3'],
+  }
+  const attack = study(DEFAULT_POSITION, turn, 'reply', 0)
+  assert.deepEqual(attack.targets, ['g4', 'c8'])
+  assert.equal(attack.arrow, 'd7d5')
+  assert.match(attack.effect, /löparen på c8/)
+  const alternative = study(DEFAULT_POSITION, turn, 'idea', 0)
+  assert.equal(alternative.fen, DEFAULT_POSITION)
+  assert.equal(alternative.arrow, 'e2e4')
+  assert.equal(study(DEFAULT_POSITION, turn, 'reply', 2).arrow, undefined)
+  const board = new Chess('8/k1P5/2K5/8/8/8/8/8 w - - 0 1')
+  const queen = board.move('c8=Q')
+  assert.match(
+    study(queen.before, { code: queen.lan, fen: queen.after, reply: [] }, 'reply', 0).effect,
+    /patt/,
+  )
+})
 test('coach explains the resulting board in either language without exposing the next move', () => {
   const line = frames(DEFAULT_POSITION, ['e2e4', 'e7e5', 'g1f3'])
   assert.equal(coachTip(), undefined)
@@ -64,7 +106,7 @@ test('switch languages during playback and cover every guide tip and grade defin
     assert.equal(steps[4].text, 'Black moves the queen to h4 · Checkmate')
     assert.equal(
       t('Motorns förslag värderas cirka 1,3 bönder högre.'),
-      'The engine’s move is worth about 1.3 pawns.',
+      'The engine’s move improves the position by about 1.3 pawns.',
     )
     for (const [, , text] of [...lines, ...Object.values(grades)]) assert.notEqual(t(text), text)
   } finally {

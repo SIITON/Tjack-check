@@ -3,19 +3,19 @@ import { computed } from 'vue'
 import { Chess } from 'chess.js'
 import sprite from 'cm-chessboard/assets/pieces/standard.svg?url'
 
-const props = defineProps(['line'])
+const props = defineProps(['line', 'fen', 'side'])
 const pieces = computed(() => {
-  const b = new Chess()
+  const b = new Chess(props.fen)
   let last
-  for (const san of props.line.split(' ')) last = b.move(san, { strict: true })
+  for (const san of props.line?.split(' ') || []) last = b.move(san, { strict: true })
   return b
     .board()
     .flat()
     .filter(Boolean)
     .map((p) => ({
-      x: (p.square.charCodeAt(0) - 97) * 40,
-      y: (8 - Number(p.square[1])) * 40,
-      last: p.square === last.to,
+      x: (props.side === 'b' ? 104 - p.square.charCodeAt(0) : p.square.charCodeAt(0) - 97) * 40,
+      y: (props.side === 'b' ? Number(p.square[1]) - 1 : 8 - Number(p.square[1])) * 40,
+      last: p.square === last?.to,
       icon: sprite + '#' + p.color + p.type,
     }))
 })

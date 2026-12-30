@@ -169,7 +169,7 @@ export class Engine {
     if (only && best !== only) throw Error('Fel rot i motorsvar')
     return exact(lines, best, board)
   }
-  async coach(game, elo = null) {
+  async coach(game, elo = null, replyOnly = false) {
     if (elo !== null && !coachLevels.includes(elo))
       throw Object.assign(Error('Välj en giltig tränarnivå'), { status: 400 })
     const root = position(game, game.plies.length)
@@ -184,20 +184,30 @@ export class Engine {
     try {
       // Strength-limited bestmove can differ from the principal variation. Measure
       // the position separately, with the same full strength at every level.
-      this.send('setoption name UCI_ShowWDL value true')
-      await this.reset()
-      let score = await this.#evaluate(root, 20000)
-      if (!score.wdl) score = await this.#evaluate(root, 50000)
-      if (!score.wdl) throw Error('Tränaren kunde inte bedöma ställningen. Försök igen.')
-      const { best, white, kind, wdl } = score
-      const report = { best, white, kind, wdl }
-      // The sacrifice grade needs the engine's first move and the immediate reply.
-      // Keep these internal to the saved assessment, independent of the bot's choice.
-      if (kind === 'mate') {
-        report.pv = score.pv.slice(0, 2)
-        report.san = score.san.slice(0, 2)
+      let report = {}
+      if (!replyOnly) {
+        this.send('setoption name UCI_ShowWDL value true')
+        await this.reset()
+        let score = await this.#evaluate(root, 20000)
+        if (!score.wdl) score = await this.#evaluate(root, 50000)
+        if (!score.wdl) throw Error('Tränaren kunde inte bedöma ställningen. Försök igen.')
+        const { best, white, kind, wdl } = score
+        const line = []
+        const preview = new Chess(root.board.fen())
+        for (const code of score.pv.slice(0, 6)) {
+          play(preview, code)
+          line.push(code)
+          if (preview.isGameOver()) break
+        }
+        report = { best, white, kind, wdl, line }
+        // The sacrifice grade needs the engine's first move and the immediate reply.
+        // Keep these internal to the saved assessment, independent of the bot's choice.
+        if (kind === 'mate') {
+          report.pv = score.pv.slice(0, 2)
+          report.san = score.san.slice(0, 2)
+        }
+        if (elo === null) return report
       }
-      if (elo === null) return report
 
       // Below Stockfish 19's floor of 1320 these are practice presets, not calibrated ratings.
       const slip = elo === 600 ? 0.4 : elo === 1000 ? 0.18 : 0

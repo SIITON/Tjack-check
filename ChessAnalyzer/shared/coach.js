@@ -1,5 +1,6 @@
 import { lines, start } from './openings.js'
 import { repertoire } from './repertoire.js'
+import { endgames } from './endgames.js'
 
 // Fixed training positions only. The client never supplies a FEN or a move history.
 export const courses = [
@@ -21,7 +22,7 @@ export const courses = [
 
 export function course(key) {
   if (typeof key !== 'string') return
-  const preset = courses.find((c) => c.id === key)
+  const preset = (key.startsWith('end-') ? endgames : courses).find((c) => c.id === key)
   if (preset) return preset
   if (/^guide(0|[1-9]\d?)$/.test(key)) {
     const row = lines[Number(key.slice(5))]

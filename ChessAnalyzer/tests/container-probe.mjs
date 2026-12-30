@@ -71,14 +71,28 @@ if (process.argv[2] !== 'restart') {
   await post('coach', { setup: 'mate', elo: 1400, side: 'w' })
   await post('coach/1', { action: 'move', move: 'h1h8', ply: 0 })
   await post('coach', { setup: 'standard', elo: 1400, side: 'b' })
+  await post('coach', { setup: 'end-rook', elo: 1800, side: 'w' })
+  await post('coach/3', { action: 'check', move: 'c7c8q', ply: 0 })
+  await post('training/lesson', {
+    id: 'end-rook',
+    role: 'w',
+    memory: true,
+    moves: ['c7c8r', 'c8a8'],
+  })
 }
 const progress = await get('practice/progress')
-assert.equal(progress.xp, 5)
+assert.equal(progress.xp, 17)
 assert.equal(progress.phases.opening, 2)
-assert.equal(progress.phases.end, 3)
+assert.equal(progress.phases.end, 15)
 assert.equal((await get('coach/1')).result, '1-0')
+assert.equal((await get('coach/1')).report.w.counts.best, 1)
 assert.equal((await get('coach/2')).turns.length, 1)
-assert.equal((await get('coach')).total, 2)
+const pending = await get('coach/3')
+assert.equal(pending.ply, 0)
+assert.equal(pending.draft.grade, 'blunder')
+assert.equal(pending.draft.idea[0], 'c7c8r')
+assert.equal((await get('training/endgames')).lessons['end-rook'].recalled, 1)
+assert.equal((await get('coach')).total, 3)
 assert.equal((await get('games')).total, 1)
 console.log(
   'Verified',

@@ -150,6 +150,7 @@ test(
       wdl: [0, 0, 1000],
       pv: ['d8h4'],
       san: ['Qh4#'],
+      line: ['d8h4'],
     })
     const analysis = await w.engine.search(mate, 3, 'mate')
     assert.equal(analysis.best, 'd8h4')

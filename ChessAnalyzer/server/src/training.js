@@ -206,6 +206,15 @@ function study(id, role) {
     invalid,
   )
   const lesson = course(String(id))
+  if (lesson?.solution) {
+    const b = new Chess(lesson.fen)
+    requireThat(role === b.turn(), invalid)
+    const human = lesson.solution
+      .map((code) => play(b, code))
+      .filter((m) => m.color === role)
+      .map((m) => m.lan)
+    return { human, moves: lesson.id + ' ' + lesson.solution.join(' '), label: lesson.id }
+  }
   requireThat(lesson?.name && lesson.line, invalid)
   const board = new Chess()
   const plies = lesson.line.split(' ').map((san) => {
@@ -340,6 +349,15 @@ export function training(db, player, stamp = now()) {
 
 export function installTraining(app, worker) {
   const { db } = worker
+  app.get('/api/training/endgames', (req, res) => {
+    const rows = db.all(
+      "SELECT lesson, max(memory) recalled,sum(xp) xp FROM lessonTries WHERE lesson LIKE 'end-%' GROUP BY lesson",
+    )
+    res.json({
+      xp: progress(db).phases.end,
+      lessons: Object.fromEntries(rows.map((row) => [row.lesson, row])),
+    })
+  })
   app.get('/api/training', (req, res) => res.json(training(db, req.query.player)))
   app.post('/api/training/attempt', (req, res) => res.json(openingAttempt(db, req.body)))
   app.post('/api/training/lesson', (req, res) => res.json(finishLesson(db, req.body)))

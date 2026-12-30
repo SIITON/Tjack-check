@@ -49,7 +49,7 @@ function verifyTurns(game) {
   for (const t of game.turns) {
     assert.equal(t.number, b.moveNumber())
     assert.equal(t.mover, b.turn())
-    if (t.mover === game.side) play(new Chess(b.fen()), t.best)
+    if (t.mover === game.side || game.result) play(new Chess(b.fen()), t.best)
     else assert.equal(t.best, undefined)
     assert.equal(t.san, play(b, t.code).san)
     assert.equal(t.fen, b.fen())
@@ -101,11 +101,80 @@ test('coach repetition uses full history and the draw is final', async (t) => {
   assert.equal(verifyTurns(game).isThreefoldRepetition(), true)
   assert.equal(game.result, '1/2-1/2')
   assert.equal(game.reason, 'repetition')
+  assert.equal(game.report.w.total, 4)
+  assert.equal(game.report.b.counts.other, 1)
+  assert.equal(game.report.b.longest, 3)
   assert.deepEqual(game.turns.at(-1).wdl, [0, 1000, 0])
   await call(path, turn(8, 'e2e4'), 409)
   await call(path, { action: 'hint', ply: 8 }, 409)
   assert.deepEqual(await call(path), game)
 })
+
+test(
+  'a saved checkpoint precedes the bot reply, retries are assisted and kept moves count once',
+  { skip: !process.env.STOCKFISH_PATH },
+  async (t) => {
+    const { db, worker, call, close } = await localServer()
+    t.after(close)
+    await worker.boot()
+    const search = worker.coach.bind(worker)
+    let replies = 0
+    worker.coach = (g, elo, only) => {
+      if (elo) replies++
+      return search(g, elo, only)
+    }
+    const path = 'coach/' + (await call('coach', start, 201)).id
+    const act = (action, move = 'g2g4', ply = 0) => ({ action, move, ply })
+    const waiting = await call(path, act('check'))
+    assert.equal(waiting.draft.warn, true)
+    assert.ok(waiting.draft.reply.length)
+    assert.equal(waiting.draft.code, 'g2g4')
+    assert.equal(waiting.ply, 0)
+    assert.equal(waiting.xp, 0)
+    assert.equal(replies, 0)
+    assert.equal(db.get('select count(*) n from coachMoves').n, 0)
+    assert.deepEqual(await call(path), waiting)
+    await call(path, act('keep', 'a2a3'), 409)
+    await call(path, act('move'), 409)
+    await call(path, act('retry', 'g1f3'), 409)
+    const backup = await call('export')
+    const bad = structuredClone(backup)
+    const saved = JSON.parse(bad.data.coach[0].data)
+    saved.draft.assessment.line = ['d8d1']
+    bad.data.coach[0].data = JSON.stringify(saved)
+    await call('import', { backup: bad, confirm: 'ÅTERSTÄLL' }, 400)
+    await call('import', { backup, confirm: 'ÅTERSTÄLL' })
+    assert.deepEqual(await call(path), waiting)
+    const reset = await call(path, act('retry'))
+    assert.equal(reset.draft, undefined)
+    assert.equal(reset.retried, true)
+    assert.equal(reset.hint, undefined)
+    await call(path, act('keep'), 409)
+    const chosen = waiting.draft.idea[0]
+    const ready = await call(path, act('inspect', chosen))
+    assert.equal(ready.draft.warn, false)
+    assert.equal(replies, 0)
+    const next = await call(path, act('keep', chosen))
+    assert.equal(next.ply, 2)
+    assert.equal(replies, 1)
+    assert.equal(next.xp, 0)
+    assert.equal(next.turns[0].hint, true)
+    assert.equal(next.turns[1].best, undefined)
+    assert.equal(next.turns[0].idea, undefined)
+    assert.equal(next.report, undefined)
+    const other = 'coach/' + (await call('coach', start, 201)).id
+    await call(other, act('check'))
+    const kept = await call(other, act('keep'))
+    assert.equal(kept.xp, 1)
+    await call(other, act('keep'), 409)
+    assert.equal(replies, 2)
+    const done = await call(other, { action: 'resign', ply: 2 })
+    assert.equal(done.report.w.counts[waiting.draft.grade], 1)
+    assert.equal(done.report.b.covered, 1)
+    assert.deepEqual(done.turns[0].reply, waiting.draft.reply)
+    assert.equal(db.get('select count(*) n from coachMoves').n, 1)
+  },
+)
 
 test(
   'native coach keeps concurrent moves atomic and never awards hinted moves',
