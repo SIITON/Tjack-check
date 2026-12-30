@@ -691,6 +691,42 @@ details > form {
 .side.b {
   background: #15232c;
 }
+.page-coach {
+  --light-tile: #f2efde;
+  --dark-tile: #46796f;
+}
+:root[data-board='slate'] .page-coach {
+  --light-tile: #eaf0f3;
+  --dark-tile: #547592;
+}
+:root[data-board='cocoa'] .page-coach {
+  --light-tile: #fae3c6;
+  --dark-tile: #976f57;
+}
+:root[data-board='iris'] .page-coach {
+  --light-tile: #f0ecf7;
+  --dark-tile: #75698f;
+}
+.page-coach .board {
+  border-radius: clamp(10px, 1vw, 17px);
+  box-shadow:
+    0 8px 26px #17393717,
+    0 0 0 1px #234d3933;
+}
+.page-coach .board .square svg {
+  filter: drop-shadow(0 1.5px 1px #0f201e33);
+}
+.page-coach .board .square small {
+  font-size: max(9px, 2.1cqw);
+}
+.page-coach .board .square.legal:not(.occupied):not(.target):after {
+  background: #10483f77;
+  box-shadow: none;
+  inset: 34%;
+}
+.page-coach .board .square.dark.legal:not(.occupied):not(.target):after {
+  background: #f5fffaa8;
+}
 .board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);

@@ -85,6 +85,7 @@ export function validateCoach(row) {
     if (end) {
       check(
         !hasLine &&
+          a.line === undefined &&
           a.kind === 'terminal' &&
           a.outcome === end.result &&
           terminal(end).wdl.every((n, i) => a.wdl[i] === n),
@@ -96,6 +97,16 @@ export function validateCoach(row) {
         Number.isSafeInteger(a.white) &&
         typeof a.best === 'string',
     )
+    if (a.line !== undefined) {
+      check(
+        Array.isArray(a.line) && a.line.length >= 1 && a.line.length <= 6 && a.line[0] === a.best,
+      )
+      const variation = new Chess(ctx.board.fen())
+      for (const code of a.line) {
+        check(typeof code === 'string' && !variation.isGameOver())
+        play(variation, code)
+      }
+    }
     const copy = new Chess(ctx.board.fen())
     // Older mate assessments only stored the best move.
     if (!hasLine) return play(copy, a.best)
@@ -128,6 +139,19 @@ export function validateCoach(row) {
     verify(entry.assessment)
   }
   const end = ending(ctx)
+  check(d.retried === undefined || typeof d.retried === 'boolean')
+  if (d.draft !== undefined) {
+    check(
+      row.state === 'active' &&
+        !end &&
+        ctx.board.turn() === d.side &&
+        typeof d.draft.code === 'string',
+    )
+    append(ctx, d.draft.code)
+    verify(d.draft.assessment)
+    check(!ctx.board.isCheckmate())
+    ctx.board.undo()
+  }
   if (end) check(row.state === 'finished' && d.reason === end.reason && d.result === end.result)
   else {
     check(ctx.board.turn() === d.side)

@@ -22,7 +22,7 @@ export function t(value) {
     .replace(
       /^Motorns förslag värderas cirka ([\d,]+) (bonde|bönder) högre\.$/,
       (_, n) =>
-        'The engine’s move is worth about ' +
+        'The engine’s move improves the position by about ' +
         n.replace(',', '.') +
         (n === '1' ? ' pawn.' : ' pawns.'),
     )

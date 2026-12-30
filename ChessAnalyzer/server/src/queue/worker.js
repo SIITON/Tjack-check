@@ -96,7 +96,10 @@ export class Worker {
     requireThat(typeof action === 'string' && Object.hasOwn(states, action), 'Okänd åtgärd')
     requireThat(states[action].includes(job.state), 'Jobbets status har ändrats', 409)
     if (action === 'first')
-      return this.db.run('UPDATE jobs SET priority=(SELECT max(priority)+1 FROM jobs) WHERE id=?', id)
+      return this.db.run(
+        'UPDATE jobs SET priority=(SELECT max(priority)+1 FROM jobs) WHERE id=?',
+        id,
+      )
     if (action === 'retry') {
       requireThat(
         !this.db.get(
@@ -116,13 +119,18 @@ export class Worker {
           409,
         )
     }
-    const state = { pause: 'paused', resume: 'queued', cancel: 'cancelled', retry: 'queued' }[action]
+    const state = { pause: 'paused', resume: 'queued', cancel: 'cancelled', retry: 'queued' }[
+      action
+    ]
     this.db.run('UPDATE jobs SET state=?,tries=0,lease=NULL,error=NULL WHERE id=?', state, id)
   }
   claim() {
     const db = this.db
     return db.tx(() => {
-      db.run("UPDATE jobs SET state='queued',lease=NULL WHERE state='running' AND lease<?", Date.now())
+      db.run(
+        "UPDATE jobs SET state='queued',lease=NULL WHERE state='running' AND lease<?",
+        Date.now(),
+      )
       const cfg = db.setting('preferences', {})
       if (cfg.paused) return
       const night = nightKey(new Date(), cfg.start ?? 1, cfg.end ?? 6)
@@ -149,7 +157,8 @@ export class Worker {
   }
   valid(job) {
     return (
-      !this.stopping && this.db.get('SELECT state FROM jobs WHERE id=?', job.id)?.state === 'running'
+      !this.stopping &&
+      this.db.get('SELECT state FROM jobs WHERE id=?', job.id)?.state === 'running'
     )
   }
   advance(job) {
@@ -173,11 +182,11 @@ export class Worker {
       409,
     )
   }
-  async coach(game, elo = null) {
+  async coach(game, elo = null, replyOnly = false) {
     this.checkCoach()
     requireThat(this.coachQueue.length < 4, 'Motorn är upptagen', 429)
     return new Promise((resolve, reject) => {
-      this.coachQueue.push({ game, elo, resolve, reject })
+      this.coachQueue.push({ game, elo, replyOnly, resolve, reject })
       if (!this.running) this.coaching = this.#serveCoach()
     })
   }
@@ -189,7 +198,7 @@ export class Worker {
         const request = this.coachQueue.shift()
         try {
           this.checkCoach()
-          const result = await this.engine.coach(request.game, request.elo)
+          const result = await this.engine.coach(request.game, request.elo, request.replyOnly)
           requireThat(!this.stopping, 'Avbruten', 503)
           request.resolve(result)
         } catch (e) {
@@ -248,7 +257,10 @@ export class Worker {
       }
     } finally {
       clearInterval(beat)
-      this.db.run("UPDATE jobs SET state='queued',lease=NULL WHERE id=? AND state='running'", job.id)
+      this.db.run(
+        "UPDATE jobs SET state='queued',lease=NULL WHERE id=? AND state='running'",
+        job.id,
+      )
       this.running = false
       if (this.coachQueue.length) this.coaching = this.#serveCoach()
     }

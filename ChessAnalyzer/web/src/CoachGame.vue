@@ -26,7 +26,11 @@ import { t, tr } from './i18n.js'
 import { coachFor, courseName, phaseName, outcome, won } from './coaches.js'
 import CoachPortrait from './CoachPortrait.vue'
 import Board from './Board.vue'
+import BoardStyle from './BoardStyle.vue'
 import CoachRetry from './CoachRetry.vue'
+import CoachLine from './CoachLine.vue'
+import CoachReport from './CoachReport.vue'
+import { study } from './coachStudy.js'
 
 const props = defineProps(['id'])
 const path = 'coach/' + props.id
@@ -40,6 +44,18 @@ const history = ref(),
   busy = ref(false),
   pending = ref()
 const showOdds = ref(true)
+const reportSide = ref()
+const pacing = ref('check')
+try {
+  const saved = localStorage.getItem('efterdrag-pauses')
+  if (['check', 'inspect', 'move'].includes(saved)) pacing.value = saved
+} catch {}
+function changePacing(event) {
+  pacing.value = event.target.value
+  try {
+    localStorage.setItem('efterdrag-pauses', pacing.value)
+  } catch {}
+}
 try {
   showOdds.value = localStorage.getItem('efterdrag-odds') !== 'hidden'
 } catch {}
@@ -57,7 +73,9 @@ const previous = (i) => turns.value[i - 1]?.fen ?? game.value.start
 const retry = ref(false)
 const missed = computed(() =>
   turns.value.flatMap((p, i) =>
-    ['blunder', 'mistake', 'inaccuracy'].includes(p.grade) && p.best !== p.code
+    p.mover === human.value &&
+    ['blunder', 'mistake', 'inaccuracy'].includes(p.grade) &&
+    p.best !== p.code
       ? [{ ...p, before: previous(i) }]
       : [],
   ),
@@ -68,9 +86,27 @@ function setRetry(value) {
   window.scrollTo(0, 0)
 }
 const reviewing = computed(() => index.value !== game.value.ply || alternative.value)
+const exploring = ref(false),
+  branch = ref('reply'),
+  depth = ref(0)
+const draft = computed(() => game.value?.draft)
+const studyView = computed(() => {
+  const item = draft.value || (exploring.value && step.value)
+  if (!item || pending.value) return
+  return study(previous(index.value - (draft.value ? 0 : 1)), item, branch.value, depth.value)
+})
+function selectBranch(value) {
+  branch.value = value
+  depth.value = 0
+}
+function openStudy(n) {
+  seek(n, true)
+  exploring.value = true
+}
 const playable = computed(
   () =>
     !busy.value &&
+    !draft.value &&
     !reviewing.value &&
     !game.value.result &&
     settings.engine.ready &&
@@ -79,7 +115,7 @@ const playable = computed(
 const boardPhase = computed(() => turns.value[point.value]?.phase || game.value.phase)
 const step = computed(() => turns.value[index.value - 1])
 const focus = computed(() => {
-  const i = index.value - (step.value?.mover === human.value ? 1 : 2)
+  const i = index.value - (game.value.result || step.value?.mover === human.value ? 1 : 2)
   if (i < 0) return
   const p = turns.value[i]
   return {
@@ -90,8 +126,10 @@ const focus = computed(() => {
   }
 })
 const point = computed(() => (alternative.value ? focus.value.i : index.value))
-const fen = computed(() => pending.value?.fen || previous(point.value))
-const odds = computed(() => turns.value[point.value - 1]?.wdl ?? game.value.initial)
+const fen = computed(() => pending.value?.fen || studyView.value?.fen || previous(point.value))
+const odds = computed(
+  () => draft.value?.wdl ?? turns.value[point.value - 1]?.wdl ?? game.value.initial,
+)
 const chance = (s) => odds.value[s === 'w' ? 0 : s === 'b' ? 2 : 1] / 1000
 const hint = computed(() =>
   game.value.hint && !reviewing.value && !pending.value
@@ -135,6 +173,8 @@ const phasePoints = computed(() => {
 })
 function seek(n, scroll = false) {
   if (busy.value) return
+  exploring.value = false
+  selectBranch('reply')
   index.value = Math.max(0, Math.min(game.value.ply, n))
   alternative.value = false
   confirm.value = false
@@ -151,6 +191,17 @@ function compare() {
 }
 function keys(e) {
   if (!game.value || busy.value || retry.value || e.target.matches('input,textarea,select')) return
+  if (studyView.value) {
+    if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      depth.value = Math.max(
+        0,
+        Math.min(studyView.value.length, depth.value + (e.key === 'ArrowRight' ? 1 : -1)),
+      )
+    }
+    if (e.key === 'Escape' && exploring.value) seek(game.value.ply)
+    return
+  }
   const destinations = {
     ArrowLeft: index.value - 1,
     ArrowRight: index.value + 1,
@@ -176,8 +227,9 @@ async function load() {
   }
   if (disposed) return
   game.value = data
+  reportSide.value = data.side
   facing.value = data.side
-  seek(data.ply)
+  seek(data.ply, !!data.draft)
 }
 onMounted(() => {
   window.addEventListener('keydown', keys)
@@ -189,13 +241,20 @@ onUnmounted(() => {
 })
 async function send(action, move) {
   if (busy.value || reviewing.value || game.value.result) return
-  if (move) pending.value = frames(fen.value, [move])[1]
+  if (move && action !== 'retry') pending.value = frames(previous(game.value.ply), [move])[1]
   busy.value = true
   confirm.value = false
   try {
     const [data] = await Promise.all([
       api(path, { action, ply: game.value.ply, move }),
-      move ? new Promise((r) => setTimeout(r, 340)) : null,
+      move && action !== 'retry'
+        ? new Promise((r) =>
+            setTimeout(
+              r,
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 140 : 680,
+            ),
+          )
+        : null,
     ])
     if (disposed) return
     game.value = data
@@ -208,7 +267,7 @@ async function send(action, move) {
   } finally {
     pending.value = null
     busy.value = false
-    seek(index.value)
+    seek(index.value, !!draft.value || action === 'retry' || action === 'keep')
   }
 }
 async function rematch() {
@@ -228,6 +287,7 @@ async function rematch() {
     <div class="row spread tools">
       <a class="row" href="#/coach"><ArrowLeft />{{ tr('Träningsrum', 'Training room') }}</a>
       <div class="row">
+        <BoardStyle />
         <button class="odds-toggle" @click="toggleOdds" :aria-pressed="showOdds">
           <component :is="showOdds ? Eye : EyeOff" />{{ tr('Vinstchans', 'Win chance') }}
         </button>
@@ -241,7 +301,7 @@ async function rematch() {
         </button>
       </div>
     </div>
-    <div class="arena">
+    <div class="arena" :class="{ studying: studyView }">
       <section ref="boardArea" class="match-board">
         <template v-for="(s, i) in order" :key="s">
           <div
@@ -265,7 +325,14 @@ async function rematch() {
             </span>
             <span
               class="compact-grade"
-              v-if="s === human && focus && !pending && !alternative"
+              v-if="
+                s === human &&
+                focus &&
+                focus.mover === human &&
+                !pending &&
+                !alternative &&
+                !studyView
+              "
               :class="'g-' + focus.grade"
               >{{ t(grades[focus.grade][0]) }}</span
             >
@@ -273,7 +340,15 @@ async function rematch() {
             <small v-else><i :class="['side', s]" />{{ color(s) }}</small>
           </div>
           <div v-if="i === 0" class="board-row">
-            <div v-if="showOdds" class="odds-rail" :class="{ waiting: pending }" aria-hidden="true">
+            <div
+              v-if="showOdds"
+              class="odds-rail"
+              :class="{
+                waiting: pending,
+                previewing: studyView && (studyView.better || studyView.index),
+              }"
+              aria-hidden="true"
+            >
               <div
                 v-for="c in [order[0], 'd', order[1]]"
                 :key="c"
@@ -284,111 +359,189 @@ async function rematch() {
             <Board
               :fen="fen"
               :side="facing"
-              :last="pending?.code || (!alternative ? step?.code : null)"
+              :last="
+                studyView ? studyView.last : pending?.code || (!alternative ? step?.code : null)
+              "
               :interactive="playable && !confirm"
-              @move="(code) => send('move', code)"
-              :arrow="alternative ? focus.best : undefined"
-              tone="best"
-              :grade="(!pending && !alternative && step?.grade) || undefined"
-              :targets="hint ? [hint.from, hint.to] : undefined"
+              @move="(code) => send(pacing, code)"
+              :arrow="studyView?.arrow || (alternative ? focus.best : undefined)"
+              :tone="studyView && !studyView.better ? 'danger' : 'best'"
+              :grade="(!pending && !alternative && !studyView && step?.grade) || undefined"
+              :targets="studyView?.targets || (hint ? [hint.from, hint.to] : undefined)"
             />
           </div>
         </template>
-        <div v-if="showOdds" class="probabilities">
-          <span v-for="s in ['w', 'd', 'b']" :key="s">
-            <i :class="'chance-' + s" />{{ s === 'd' ? t('Remi') : color(s) }}
-            <b>{{ pending ? '…' : percent(chance(s)) }}</b>
-          </span>
-        </div>
-        <div class="transport">
-          <button
-            :disabled="busy || index === 0"
-            @click="seek(index - 1)"
-            :aria-label="tr('Föregående drag', 'Previous move')"
-          >
-            <ChevronLeft />
-          </button>
-          <span>{{ index }} / {{ game.ply }}</span>
-          <button
-            :disabled="busy || index === game.ply"
-            @click="seek(index + 1)"
-            :aria-label="tr('Nästa drag', 'Next move')"
-          >
-            <ChevronRight />
-          </button>
-          <button v-if="reviewing" class="primary" @click="seek(game.ply)">
-            <ChevronsRight />{{ tr('Till partiet', 'Return to game') }}
-          </button>
-          <button
-            v-else-if="!game.result"
-            :disabled="!playable || !!hint || confirm"
-            @click="send('hint')"
-          >
-            <Lightbulb />{{ tr('Ledtråd', 'Hint') }}
-          </button>
-          <button v-else :disabled="busy" @click="seek(0)">
-            <RotateCcw />{{ tr('Spela upp', 'Replay') }}
-          </button>
-        </div>
-        <div class="coach-cue" v-if="cue" role="status">
-          <Lightbulb />
-          <div>
-            {{ cue.text }} · {{ cue.from }} → {{ cue.to }}<small v-if="tip">{{ tip }}</small>
+        <template v-if="!studyView">
+          <div v-if="showOdds" class="probabilities">
+            <span v-for="s in ['w', 'd', 'b']" :key="s">
+              <i :class="'chance-' + s" />{{ s === 'd' ? t('Remi') : color(s) }}
+              <b>{{ pending ? '…' : percent(chance(s)) }}</b>
+            </span>
           </div>
-        </div>
-        <small v-else-if="!game.result && !reviewing">{{
-          tr(
-            'En ledtråd visar motorns val och ger 0 XP för draget.',
-            'A hint shows the engine move and gives 0 XP for that turn.',
-          )
-        }}</small>
+          <div class="transport">
+            <button
+              :disabled="busy || index === 0"
+              @click="seek(index - 1)"
+              :aria-label="tr('Föregående drag', 'Previous move')"
+            >
+              <ChevronLeft />
+            </button>
+            <span>{{ index }} / {{ game.ply }}</span>
+            <button
+              :disabled="busy || index === game.ply"
+              @click="seek(index + 1)"
+              :aria-label="tr('Nästa drag', 'Next move')"
+            >
+              <ChevronRight />
+            </button>
+            <button v-if="reviewing" class="primary" @click="seek(game.ply)">
+              <ChevronsRight />{{ tr('Till partiet', 'Return to game') }}
+            </button>
+            <button
+              v-else-if="!game.result"
+              :disabled="!playable || !!hint || confirm"
+              @click="send('hint')"
+            >
+              <Lightbulb />{{ tr('Ledtråd', 'Hint') }}
+            </button>
+            <button v-else :disabled="busy" @click="seek(0)">
+              <RotateCcw />{{ tr('Spela upp', 'Replay') }}
+            </button>
+          </div>
+          <div class="coach-cue" v-if="cue" role="status">
+            <Lightbulb />
+            <div>
+              {{ cue.text }} · {{ cue.from }} → {{ cue.to }}<small v-if="tip">{{ tip }}</small>
+            </div>
+          </div>
+          <div v-else-if="pending" class="thinking" role="status">
+            <i /><i /><i />{{ bot.name }} · {{ tr('Granskar draget', 'Checking your move') }}
+          </div>
+          <small v-else-if="game.retried && !reviewing">{{
+            tr('Nytt försök · 0 XP för det här draget', 'Second chance · 0 XP for this turn')
+          }}</small>
+          <small v-else-if="!game.result && !reviewing">{{
+            tr(
+              'En ledtråd visar motorns val och ger 0 XP för draget.',
+              'A hint shows the engine move and gives 0 XP for that turn.',
+            )
+          }}</small>
+        </template>
       </section>
       <div class="stack match-info">
-        <section class="live-panel" aria-live="polite">
-          <div class="eyebrow">
-            <Trophy v-if="won(game)" />{{ courseName(game.setup) }} · {{ phaseName(boardPhase) }}
-          </div>
-          <h2 v-if="alternative">{{ tr('Motorns val', 'Engine choice') }}</h2>
-          <h2 v-else-if="reviewing">
-            {{ tr('Genomgång', 'Review') }} · {{ index }} / {{ game.ply }}
-          </h2>
-          <h2 v-else-if="game.result">{{ outcome(game) }} · {{ game.result }}</h2>
-          <h2 v-else-if="pending">{{ bot.name }} {{ tr('tänker…', 'is thinking…') }}</h2>
-          <h2 v-else>
-            {{ inCheck ? tr('Schack! ', 'Check! ') : '' }}{{ tr('Ditt drag', 'Your turn') }}
-          </h2>
-          <p v-if="alternative">
-            {{ focus.suggestion.text }}<template v-if="tip">. {{ tip }}</template>
-          </p>
-          <p v-else-if="game.result && !reviewing">{{ endText }}</p>
-          <p v-else>
-            {{
-              pending?.text ||
-              lastText ||
-              tr(
-                'Välj en pjäs och tryck på en av de markerade rutorna.',
-                'Select a piece, then tap a highlighted square.',
-              )
-            }}
-          </p>
-          <div v-if="game.result" class="row awards">
-            <span v-for="(v, k) in phasePoints" :key="k">{{ phaseName(k) }} +{{ v }} XP</span>
-          </div>
-        </section>
-        <button v-if="game.result && missed.length" class="gold" @click="setRetry(true)">
-          <RotateCcw />{{ tr('Öva på missarna', 'Retry missed moves') }} · {{ missed.length }}
-        </button>
-        <section v-if="game.result" class="row rematch">
-          <button
-            class="primary"
-            :disabled="busy || !settings.engine.ready || settings.preferences.paused"
-            @click="rematch"
-          >
-            <RotateCcw />{{ tr('Revansch', 'Rematch') }}
+        <CoachLine
+          v-if="studyView"
+          :view="studyView"
+          :draft="!!draft"
+          :bot="bot"
+          :busy="busy"
+          :disabled="!settings.engine.ready || settings.preferences.paused"
+          @branch="selectBranch"
+          @step="depth = $event"
+          @keep="send('keep', draft.code)"
+          @retry="send('retry', draft.code)"
+          @close="seek(index)"
+        />
+        <template v-else>
+          <section class="live-panel" aria-live="polite">
+            <div class="eyebrow">
+              <Trophy v-if="won(game)" />{{ courseName(game.setup) }} · {{ phaseName(boardPhase) }}
+            </div>
+            <h2 v-if="alternative">{{ tr('Motorns val', 'Engine choice') }}</h2>
+            <h2 v-else-if="reviewing">
+              {{ tr('Genomgång', 'Review') }} · {{ index }} / {{ game.ply }}
+            </h2>
+            <h2 v-else-if="game.result">{{ outcome(game) }} · {{ game.result }}</h2>
+            <h2 v-else-if="pending">{{ bot.name }} {{ tr('tänker…', 'is thinking…') }}</h2>
+            <h2 v-else>
+              {{ inCheck ? tr('Schack! ', 'Check! ') : '' }}{{ tr('Ditt drag', 'Your turn') }}
+            </h2>
+            <p v-if="alternative">
+              {{ focus.suggestion.text }}<template v-if="tip">. {{ tip }}</template>
+            </p>
+            <p v-else-if="game.result && !reviewing">{{ endText }}</p>
+            <p v-else>
+              {{
+                pending?.text ||
+                lastText ||
+                tr(
+                  'Dra en pjäs eller tryck på pjäsen och sedan på en markerad ruta.',
+                  'Drag a piece or tap it and choose a highlighted square.',
+                )
+              }}
+            </p>
+            <div v-if="game.result" class="row awards">
+              <span v-for="(v, k) in phasePoints" :key="k">{{ phaseName(k) }} +{{ v }} XP</span>
+            </div>
+          </section>
+          <label v-if="!game.result" class="pacing"
+            >{{ tr('Pausa före svar', 'Pause before reply') }}
+            <select :value="pacing" @change="changePacing" :disabled="busy">
+              <option value="check">{{ tr('Vid missar', 'On mistakes') }}</option>
+              <option value="inspect">{{ tr('Varje drag', 'Every move') }}</option>
+              <option value="move">{{ tr('Aldrig', 'Never') }}</option>
+            </select>
+          </label>
+          <button v-if="game.result && missed.length" class="gold" @click="setRetry(true)">
+            <RotateCcw />{{ tr('Öva på missarna', 'Retry missed moves') }} · {{ missed.length }}
           </button>
-          <a class="button" :href="'/api/' + path + '/pgn'" download><Download /> PGN</a>
-        </section>
-        <section v-else-if="!settings.engine.ready || settings.preferences.paused" class="warn">
+          <section v-if="game.result" class="row rematch">
+            <button
+              class="primary"
+              :disabled="busy || !settings.engine.ready || settings.preferences.paused"
+              @click="rematch"
+            >
+              <RotateCcw />{{ tr('Revansch', 'Rematch') }}
+            </button>
+            <a class="button" :href="'/api/' + path + '/pgn'" download><Download /> PGN</a>
+          </section>
+          <CoachReport
+            v-if="game.report"
+            :game="game"
+            :index="index"
+            :odds="showOdds"
+            v-model:side="reportSide"
+            @show="openStudy"
+            @seek="seek($event)"
+          />
+          <section v-if="focus && !pending" class="panel stack feedback">
+            <div class="row spread">
+              <div class="row">
+                <span :class="['grade-mark', 'g-' + focus.grade]">{{
+                  grades[focus.grade][1]
+                }}</span>
+                <strong>{{ t(grades[focus.grade][0]) }}</strong>
+              </div>
+              <small
+                >{{ phaseName(focus.phase) }} ·
+                {{ focus.mover === human ? '+' + focus.xp + ' XP' : bot.name }}</small
+              >
+            </div>
+            <p>{{ focus.played.text }}. {{ t(focus.reason) }}</p>
+            <p v-if="playedTip && !alternative && positive.includes(focus.grade)">
+              {{ playedTip }}
+            </p>
+            <button v-if="game.result" class="engine-option" @click="openStudy(index)">
+              <Lightbulb />{{ tr('Utforska draget', 'Explore this move') }}<ArrowRight />
+            </button>
+            <button
+              v-else-if="focus.best !== focus.code"
+              class="engine-option"
+              :disabled="busy"
+              @click="compare"
+            >
+              <Lightbulb />{{
+                alternative
+                  ? tr('Tillbaka till partiet', 'Back to game')
+                  : tr('Visa motorns drag', 'Show engine move')
+              }}<ArrowRight />
+            </button>
+          </section>
+        </template>
+        <section
+          v-if="!game.result && (!settings.engine.ready || settings.preferences.paused)"
+          class="warn"
+        >
           {{
             settings.preferences.paused
               ? t('Kön är pausad. Återuppta kön för att träna.')
@@ -396,80 +549,59 @@ async function rematch() {
           }}
           <a href="#/queue">{{ t('Kö') }} →</a>
         </section>
-        <section v-if="focus" class="panel stack feedback">
-          <div class="row spread">
-            <div class="row">
-              <span :class="['grade-mark', 'g-' + focus.grade]">{{ grades[focus.grade][1] }}</span>
-              <strong>{{ t(grades[focus.grade][0]) }}</strong>
-            </div>
-            <small>{{ phaseName(focus.phase) }} · +{{ focus.xp }} XP</small>
-          </div>
-          <p>{{ focus.played.text }}. {{ t(focus.reason) }}</p>
-          <p v-if="playedTip && !alternative && positive.includes(focus.grade)">{{ playedTip }}</p>
-          <button
-            v-if="focus.best !== focus.code"
-            class="engine-option"
-            :disabled="busy"
-            @click="compare"
-          >
-            <Lightbulb />{{
-              alternative
-                ? tr('Tillbaka till partiet', 'Back to game')
-                : tr('Visa motorns drag', 'Show engine move')
-            }}<ArrowRight />
-          </button>
-        </section>
-        <section class="panel stack record">
-          <h3>{{ tr('Partidrag', 'Moves') }}</h3>
-          <a v-if="game.opening" :href="'#/openings/' + game.opening.id"
-            >{{ game.opening.eco }} · {{ game.opening.name }} →</a
-          >
-          <div class="past-moves" ref="history" v-if="turns.length">
-            <button
-              v-for="(p, i) in turns"
-              :key="i"
-              :aria-current="index === i + 1"
-              :disabled="busy"
-              @click="seek(i + 1, true)"
+        <template v-if="!studyView">
+          <section class="panel stack record">
+            <h3>{{ tr('Partidrag', 'Moves') }}</h3>
+            <a v-if="game.opening" :href="'#/openings/' + game.opening.id"
+              >{{ game.opening.eco }} · {{ game.opening.name }} →</a
             >
-              <span>{{ p.number }}{{ p.mover === 'w' ? '.' : '…' }}</span
-              >{{ p.san }}
-              <span
-                v-if="p.grade"
-                :class="['grade-mark', 'g-' + p.grade]"
-                :title="t(grades[p.grade][0])"
-                >{{ grades[p.grade][1] }}</span
+            <div class="past-moves" ref="history" v-if="turns.length">
+              <button
+                v-for="(p, i) in turns"
+                :key="i"
+                :aria-current="index === i + 1"
+                :disabled="busy"
+                @click="seek(i + 1, true)"
               >
-            </button>
-          </div>
-          <p v-else>
-            {{
-              tr(
-                'Här visas dina drag, betyg och tränarens svar.',
-                'Your moves, grades and coach replies will appear here.',
-              )
-            }}
-          </p>
-        </section>
-        <details class="rules">
-          <summary>{{ tr('Om vinstchans och XP', 'About win chances and XP') }}</summary>
-          <p>
-            {{
-              tr(
-                'Stockfish bedömer vit vinst, remi och svart vinst vid starkt spel. Det är en bedömning av ställningen, oberoende av tränarens nivå.',
-                'Stockfish estimates a White win, draw and Black win under strong play. The estimates describe the position, independently of the coach level.',
-              )
-            }}
-          </p>
-          <p>
-            {{
-              tr(
-                'Bra drag eller bättre ger 3 XP, andra drag ger 1 XP. Ledtrådar ger 0 XP. Högst 60 tränarpoäng per dag.',
-                'Good moves or better earn 3 XP, other moves 1 XP. Hints give 0 XP. Coach games award up to 60 XP a day.',
-              )
-            }}
-          </p>
-        </details>
+                <span>{{ p.number }}{{ p.mover === 'w' ? '.' : '…' }}</span
+                >{{ p.san }}
+                <span
+                  v-if="p.grade"
+                  :class="['grade-mark', 'g-' + p.grade]"
+                  :title="t(grades[p.grade][0])"
+                  >{{ grades[p.grade][1] }}</span
+                >
+              </button>
+            </div>
+            <p v-else>
+              {{
+                tr(
+                  'Här visas dina drag, betyg och tränarens svar.',
+                  'Your moves, grades and coach replies will appear here.',
+                )
+              }}
+            </p>
+          </section>
+          <details class="rules">
+            <summary>{{ tr('Om vinstchans och XP', 'About win chances and XP') }}</summary>
+            <p>
+              {{
+                tr(
+                  'Stockfish bedömer vit vinst, remi och svart vinst vid starkt spel. Det är en bedömning av ställningen, oberoende av tränarens nivå.',
+                  'Stockfish estimates a White win, draw and Black win under strong play. The estimates describe the position, independently of the coach level.',
+                )
+              }}
+            </p>
+            <p>
+              {{
+                tr(
+                  'Bra drag eller bättre ger 3 XP, andra drag ger 1 XP. Ledtrådar ger 0 XP. Högst 60 tränarpoäng per dag.',
+                  'Good moves or better earn 3 XP, other moves 1 XP. Hints give 0 XP. Coach games award up to 60 XP a day.',
+                )
+              }}
+            </p>
+          </details>
+        </template>
         <div v-if="!game.result && !reviewing" class="row spread">
           <a href="#/coach">{{ tr('Spara och lämna', 'Save and exit') }}</a>
           <button v-if="!confirm" class="link resign" :disabled="busy" @click="confirm = true">
@@ -492,6 +624,63 @@ async function rematch() {
   </div>
 </template>
 <style scoped>
+.pacing,
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--teal);
+  font-weight: 750;
+}
+.pacing {
+  justify-content: space-between;
+}
+.pacing select {
+  min-width: 0;
+}
+.thinking i {
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thinking i {
+    animation: pulse 850ms ease-in-out infinite alternate;
+  }
+  .thinking i:nth-child(2) {
+    animation-delay: 140ms;
+  }
+  .thinking i:nth-child(3) {
+    animation-delay: 280ms;
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}
+@media (min-width: 951px) {
+  .match-board {
+    position: sticky;
+    top: 10px;
+  }
+}
+@media (max-width: 950px) {
+  .arena.studying {
+    gap: 8px;
+  }
+  .studying .seat {
+    display: none;
+  }
+  .studying .match-board {
+    max-width: min(100%, max(305px, calc(100dvh - 467px)));
+  }
+}
 .coach-play {
   gap: 12px;
 }
@@ -548,6 +737,24 @@ async function rematch() {
 }
 .waiting {
   opacity: 0.55;
+}
+.previewing {
+  visibility: hidden;
+}
+@media (max-width: 410px) {
+  .tools .odds-toggle svg {
+    display: none;
+  }
+  .tools :deep(.icon) {
+    width: 34px;
+  }
+  .tools .row {
+    gap: 1px;
+  }
+  .tools > a {
+    gap: 4px;
+    font-size: 0.86rem;
+  }
 }
 .probabilities {
   display: flex;

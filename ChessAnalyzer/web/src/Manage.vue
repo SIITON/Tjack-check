@@ -234,7 +234,7 @@ function update(k) {
       </details>
     </section>
     <section class="panel stack">
-      <h2>{{ $t('Om Efterdrag · 1.3') }}</h2>
+      <h2>{{ $t('Om Efterdrag · 1.4') }}</h2>
       <p>{{ $t('Efterdrag är ett fristående projekt utan koppling till Chess.com.') }}</p>
       <p>
         {{

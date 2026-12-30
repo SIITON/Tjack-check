@@ -8,7 +8,7 @@ export function trainingEvents(db, at) {
     `SELECT stamp, day, 'opening' phase, label, line, 'drill' kind, status,
        CASE status WHEN 'pass' THEN 10 WHEN 'fail' THEN 2 ELSE 0 END xp
      FROM openingTries WHERE stamp<=?
-     UNION ALL SELECT stamp, day, 'opening', label, lesson,
+     UNION ALL SELECT stamp, day, CASE WHEN lesson LIKE 'end-%' THEN 'end' ELSE 'opening' END, label, lesson,
        CASE memory WHEN 1 THEN 'memory' ELSE 'guided' END, 'pass', xp
      FROM lessonTries WHERE stamp<=?
      UNION ALL SELECT stamp, day, phase, label, NULL, 'coach',

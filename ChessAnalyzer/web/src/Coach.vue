@@ -11,6 +11,7 @@ import {
   Play,
   Swords,
   Sparkles,
+  Crown,
 } from '@lucide/vue'
 import { course, courses } from '../../shared/coach.js'
 import { api, instant, color, settings } from './api.js'
@@ -19,10 +20,15 @@ import { coaches, coachFor, courseName, phaseName, outcome } from './coaches.js'
 import CoachPortrait from './CoachPortrait.vue'
 import CoachGame from './CoachGame.vue'
 import Board from './Board.vue'
+import Endgames from './Endgames.vue'
 
 const props = defineProps(['route'])
 const gameId = props.route[1] === 'game' ? Number(props.route[2]) : null
-const linked = props.route[1] === 'line' && course(props.route[2])?.line ? props.route[2] : null
+const endings = props.route[1] === 'endgames'
+const linked =
+  props.route[1] === 'line' && (course(props.route[2])?.line || course(props.route[2])?.solution)
+    ? props.route[2]
+    : null
 const selected = ref(linked || 'standard')
 const side = ref(props.route[3] === 'b' ? 'b' : 'w')
 const elo = ref(1000)
@@ -45,7 +51,7 @@ const available = computed(
   () => settings.engine.ready && !settings.preferences.paused && !preview.value.isGameOver(),
 )
 onMounted(async () => {
-  if (gameId) return
+  if (gameId || endings) return
   await Promise.all([load(1), api('practice/progress').then((p) => (progress.value = p))])
 })
 async function load(n) {
@@ -66,6 +72,7 @@ async function start() {
 </script>
 <template>
   <CoachGame v-if="gameId" :id="gameId" />
+  <Endgames v-else-if="endings" :id="route[2]" />
   <div v-else class="stack lobby">
     <div class="setup">
       <section class="stack">
@@ -171,8 +178,13 @@ async function start() {
                 : tr('Starta träningsparti', 'Start training game')
             }}
           </button>
-          <a class="row" href="#/openings/guide"
+        </div>
+        <div class="lines">
+          <a class="button" href="#/openings/guide"
             ><BookOpen />{{ tr('Välj öppning', 'Choose opening') }}</a
+          >
+          <a class="button" href="#/coach/endgames"
+            ><Crown />{{ tr('Träna slutspel', 'Train endgames') }}</a
           >
         </div>
       </section>
@@ -201,11 +213,17 @@ async function start() {
         v-for="key in ['opening', 'middle', 'end', 'practice']"
         :key="key"
         :href="
-          key === 'opening' ? '#/openings/mastery' : key === 'practice' ? '#/practice' : undefined
+          key === 'opening'
+            ? '#/openings/mastery'
+            : key === 'practice'
+              ? '#/practice'
+              : key === 'end'
+                ? '#/coach/endgames'
+                : undefined
         "
       >
         <small
-          >{{ phaseName(key) }}<ArrowRight v-if="['opening', 'practice'].includes(key)"
+          >{{ phaseName(key) }}<ArrowRight v-if="['opening', 'practice', 'end'].includes(key)"
         /></small>
         <strong>{{ progress.phases[key] }} <span>XP</span></strong>
       </a>
@@ -232,8 +250,7 @@ async function start() {
           ><small>{{ instant(g.updated) }}</small>
         </div>
         <div>
-          <b>{{ courseName(g.setup) }}</b
-          ><small>{{ color(g.side) }} · {{ outcome(g) }}</small>
+          <b>{{ courseName(g.setup) }}</b><small>{{ color(g.side) }} · {{ outcome(g) }}</small>
         </div>
         <span>+{{ g.xp }} XP</span>
         <b>{{ g.result ? tr('Visa', 'Review') : tr('Fortsätt', 'Resume') }}<ChevronRight /></b>
@@ -251,6 +268,25 @@ async function start() {
   </div>
 </template>
 <style scoped>
+.lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lines a {
+  white-space: normal;
+  text-align: center;
+  padding: 9px;
+  font-size: 0.92rem;
+}
+.lines a:last-child {
+  background: #ffefd1;
+  color: #684513;
+  border-color: #efcf90;
+}
+.lines svg {
+  flex-shrink: 0;
+}
 .lobby {
   gap: 26px;
 }

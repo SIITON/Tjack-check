@@ -1,5 +1,29 @@
 # Verification · ChessAnalyzer
 
+## Interactive coach, game reports and endgames · 30 December 2026
+
+Used synthetic games, mock HTTP fixtures, an isolated Chrome profile and disposable databases. No account sync, private archives, hosted workflow, publication or NAS access. See [Playing the coach](README.md#playing-the-coach) and [Endgame trainer](README.md#endgame-trainer).
+
+### Engine, scoring and replay
+
+- On Windows with Node 22.23.3 and Stockfish 19 (`nn-1a298aa575a0.nnue`), ran `node --no-experimental-fetch --test test/first.test.js` in `server`. Stockfish found `d8h4` (`Qh4#`) at 31 nodes. `node --test "test/*.test.js"` passed all 43 tests with no skips. From the app directory `./tests/smoke.ps1` passed against a temporary loopback server, including authentication, 400/404/409 responses, notes, export and restore.
+- Checked the worker call count to confirm that the selected opponent waits for acceptance. Covered stale and duplicate decisions, invalid moves and saved lines, reload, retry, XP, and withholding opponent grades until the result. In one run `1.g4` cost 1.57 pawns and was graded a mistake. The board showed how `...d5` opens the c8 bishop's attack on the undefended pawn on g4. In **Queen sacrifice**, `Qg8+ Rxg8 Nf7#` gave the human one Brilliant and one Best. The opponent had a separate tally.
+- Replayed all nine endgame lessons and restored their credits independently of opening mastery. In `8/k1P5/2K5/8/8/8/8/8 w - - 0 1` promoting to a queen stalemates. `c8=R Ka6 Ra8#` wins. Guided completion gave 3 XP, then perfect recall added 9. In a separate coach game, reconsidering the queen and choosing the rook earned 0 XP for that assisted turn and 3 for the final mate. Spot-checked teaching positions with 60,000-node searches. The coach shows short examples from its own bounded searches. They are not tablebase proofs.
+
+### Browser
+
+- In `web`, `node --test tests/guide.test.js` passed 6/6 including reverse movement, castling, en passant, promotion and explanations in English and Swedish. `node node_modules/vite/bin/vite.js build` succeeded with Vite 6.4.6.
+- `node tests/journey.js` captured 74 views in Chrome across 1440, 1280, 390 and 320 px widths. All passed horizontal overflow and automated axe WCAG A/AA checks. No external browser requests or page errors. Tested mouse drag, touch-emulated play as Black, engine movement over 200 ms, reduced motion without travel, board colours, the win bar, pause across reload, keep and retry, both players' grade filters, score chart replay, promotions, endgame XP and both languages. Screenshots are in ignored `.local/screens`.
+
+### Container and previous saves
+
+- `.local/actionlint.exe -color=false ../.github/workflows/docker-image.yml` passed. Validated the Compose file with `Get-Content -Raw -LiteralPath docker-compose.yml | docker run --rm --network none -i docker/compose:1.28.5 -f - -p chessprobe config --quiet`.
+- From `ChessAnalyzer`, `docker buildx build --platform linux/amd64 --provenance=false --sbom=false --tag chess-analyzer:latest --output "type=docker,dest=.local/chess-analyzer-v14.tar" .` produced a classic Docker tar of 221,306,880 bytes. SHA-256 `2abd7728b9ce1db0760db591584a6731689f30fb9dd496eab5d8e451c21275f5`.
+- Loaded the tar with `docker load` in a disposable offline `docker:20.10.3-dind` daemon. Ran `node /app/tests/container-probe.mjs initial`, `docker restart app` and `node /app/tests/container-probe.mjs restart`. Both probes passed on Alpine Node 22.24.0 with Stockfish 19. The pending queen promotion survived with zero committed turns, a blunder warning and the `c7c8r` alternative. The mate report retained one Best. The fixture held 2 opening XP, 15 endgame XP, three coach games and one reviewed archive game. All 43 server tests passed again with no skips inside the loaded image.
+- On a separate disposable volume, ran `node /app/tests/coach-upgrade.mjs seed` with the v1.3 image, `node /app/tests/coach-upgrade.mjs upgrade` with v1.4 and `node /app/tests/coach-upgrade.mjs rollback` with v1.3. Verified an older mate report, a retry followed by an accepted move, and reopening and resigning that standard game in v1.3. SQLite and portable backups remain at version 2. Keep a pre-upgrade snapshot for rollback because v1.3 cannot interpret new lesson IDs or pending decisions.
+
+**Still to check** are physical touch devices, screen readers, large private archives and performance on the NAS. Host Compose down/up was not repeated. The restart tests used the isolated daemon to leave host tags and ports alone.
+
 ## Daily challenges, opening mastery and coach games · 28 December 2026
 
 Used synthetic games, mock archive HTTP fixtures, an isolated Chrome profile and disposable databases. No account sync, real game history, hosted workflow, publication or NAS access. See the [usage and scoring guide](README.md#daily-challenges-and-mastery).

@@ -40,8 +40,8 @@ Mastery is the success rate over the last 20 tests or fewer, multiplied by the s
 | Activity | XP rules per Stockholm day |
 | --- | --- |
 | Daily and personal opening drills | First try per position across both modes earns 10 for the saved engine choice, 2 for another legal move or 0 for revealing. Retries are free. |
-| Guide and memory | Completing a line with guidance, hints or errors earns 3. Perfect recall earns 12 in total, so a clean repeat after guidance adds 9. Each move sequence and role has one daily limit. The server checks the move sequence and the browser reports unassisted recall. |
-| Coach games | A good or better move, including book, earns 3. Other moves earn 1. A hint spends the turn's points. The daily coach limit is 60 XP. The phase before your move determines where the XP goes. |
+| Guided openings and endgames | Completing a line with guidance, hints or errors earns 3. Perfect recall earns 12 in total, so a clean repeat after guidance adds 9. Each lesson sequence and role has one daily limit. The server checks the move sequence and the browser reports unassisted recall. |
+| Coach games | A good or better move, including book, earns 3. Other moves earn 1. A hint or taking back a tentative move makes that turn worth 0. The daily coach limit is 60 XP. The phase before your move determines where the XP goes. |
 | Scheduled Practice | Independent first attempt per card earns 10 for a pass or 2 for a miss. Revealing first earns 0 and inconclusive searches do not count. |
 
 These activities share a streak and one level every 50 XP. A reveal alone does not extend the streak. **Coach** shows opening, middlegame, endgame and practice totals.
@@ -49,12 +49,33 @@ These activities share a streak and one level every 50 XP. A reveal alone does n
 ## Playing the coach
 
 - Choose **Coach** in the side menu or phone navigation. Choose your opponent, colour and starting position. Play a full game, start in an Italian middlegame, practise a pawn or rook ending, or try **Mate in one** and **Queen sacrifice**. **Choose opening** goes to the guide. On a phone expand **Preview position** to inspect a selected exercise. **More** contains the other navigation links.
-- Tap a piece and a highlighted square. Look beside your name for the grade and XP. **Show engine move** draws an arrow from the previous position. Tips describe observable effects such as a fork, a forced reply or control of a central square. **Hint** highlights the current recommendation and forfeits XP for this move even after a reload.
+- Drag a piece or tap it and a highlighted square. The ring marks a capture. Pieces slide on single moves, including both pieces in castling. The app respects the device's reduced motion setting. The palette beside **Win chance** changes the training board between Jade, Slate, Walnut and Iris. The browser remembers the palette and pause preference.
+- **Pause before reply** defaults to **On mistakes**. It catches inaccuracies, mistakes, blunders, missed forced mates and some draws from winning positions. **Every move** lets you check each decision. Checkmate ends the game immediately. **Never** plays straight through. **Hint** highlights the current recommendation and forfeits XP for this move even after a reload.
 - **Win chance** toggles the side bar and percentages together. The browser remembers the choice. The bar follows the board orientation. Its three segments show White win, draw and Black win under strong play. They describe the position and do not predict your personal odds against a particular coach.
-- **Save and exit** returns to the training room. Reopen a game under **Training history**. The server saves a turn with its reply and XP together. Use the move list or arrow keys for replay, and **Return to game** to resume. After a game, retry inaccuracies, mistakes and blunders without extra XP, download its PGN, or play a rematch. Games end by the board result, resignation or a draw at 600 half-moves including the opening prefix. Games are untimed.
+- **Save and exit** returns to the training room. Reopen a game under **Training history**. Paused decisions survive a reload or restart. The server saves an accepted turn with its reply and XP together. Use the move list or arrow keys for replay, and **Return to game** to resume. Games end by the board result, resignation or a draw at 600 half-moves including the opening prefix. Games are untimed.
 - Coach games stay out of Chess.com history, archive totals, tournaments, performance estimates and the review inbox. They never sync. The server accepts fixed exercises and catalogue IDs, then legal moves in its own training game. Free boards and arbitrary FENs cannot be submitted for coach evaluation.
 
 **Strength and evaluation.** All levels are approximate. Stockfish 19 uses `UCI_LimitStrength` and `UCI_Elo` for 1400, 1800, 2200 and 2600. For the 600 and 1000 presets, the 1320 engine floor is mixed with a random legal move 40% and 18% of the time respectively. A separate unrestricted 20,000-node search supplies feedback and `UCI_ShowWDL` estimates, with a 50,000-node retry if needed. The limited reply has a 20,000-node budget. The worker serves coach requests between jobs. Resume a paused queue to play. Saved games can still be reviewed with the engine offline.
+
+### Reconsider a move
+
+1. When the game pauses, **After the move** shows the submitted position. Follow the red reply arrow and the outlined pieces. **Show move** and the left and right arrow keys step through a possible continuation. A note can point out a check, loose piece, discovered attack, fork, promotion, recapture or stalemate. Quiet positions may only have an evaluation and example line.
+2. Select **Engine choice** to compare the green arrow starting from your original position. Both lines use the unrestricted engine, with up to six half-moves each. Your chosen opponent can play differently. The opponent is only asked for a reply once a move is accepted.
+3. **Try again** restores the original position, keeps your side to move and makes the turn assisted. **Keep move** accepts the submitted move even if you are looking at another line. A tentative move has no effect on the game record, XP or mastery. Only accepted moves appear in the report and PGN.
+
+### After the game
+
+**Game report** shows either player's move counts, good-or-better total, longest streak and misses by phase. Choose a grade to inspect a matching move and compare the engine lines. Choose the same grade again to cycle through examples. The chart and slider follow the selected player's expected score, calculated as win probability plus half the draw probability. Hiding win chances also hides the chart. The final point evaluates the position on the board, including when a player resigns.
+
+The report excludes any preset opening prefix. It uses saved coach evaluations. In training, conceding an immediate draw when Stockfish had a forced mate counts as a blunder. **Retry missed moves** lets you practise your own inaccuracies, mistakes and blunders without further XP. You can also download the PGN or play a rematch. Older games may only have the engine's first choice available for playback.
+
+## Endgame trainer
+
+Choose **Coach → Train endgames** or **Practice → Train endgames** (`#/coach/endgames`). The nine lessons cover checkmates, pawn promotion and defence. Try **Choose your promotion** to see how a queen can stalemate while a rook wins.
+
+- **Guided** highlights the next squares and explains the technique. **From memory** removes the cues. A legal alternative can still be good. These exercises teach one specific sequence against fixed replies. Some lessons finish once you have established a technique or reached promotion.
+- **Play the coach** starts a separate training game from the same starting position, with your choice of opponent and colour. The guided line is no longer enforced.
+- Completed and independently recalled lessons and their XP are saved on the server. Endgame XP includes these exercises and endgame turns against the coach. Endgame study leaves opening mastery unchanged.
 
 ## Estimated playing level
 
@@ -170,6 +191,8 @@ The optional Hemma integration expects CHESS_SUMMARY_TOKEN to match DASHBOARD_RE
 Copy the app directory to `/volume1/docker/chess-analyzer`. From there run `sudo cp .env.example .env` on first setup, edit `.env` privately, then run `sudo docker-compose up -d --build`. Compose 1.28 uses the hyphen. The UI tar path avoids compiling on the NAS.
 
 ### Update, export and rollback
+
+Version 1.4 keeps SQLite and portable backup version 2. Saved games can now include a pending move and short engine lines. Back up before upgrading. Keep a v1.3 snapshot for rollback since older versions cannot recognise new endgame IDs or resume a pending decision.
 
 Version 1.3 adds SQLite migration 2 and portable backup format 2. A backup includes daily positions, attempts, lesson rewards, active and finished coach games and phase XP. Restoring a version 1 export starts with empty new training tables and retains earlier practice attempts. A restore replaces the entire local store. Browser preferences and unsaved self-play are outside the backup.
 
